@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { WORKOUT_PARTS, RECOMMEND_EXERCISES } from "../data/recommendData";
 
-function AddWorkoutSheet({ isOpen, onClose, onSave, prefill }) {
+function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targetDate }) {
     const [part, setPart] = useState("chest");
     const [name, setName] = useState("");
     const [isCustomName, setIsCustomName] = useState(false);
@@ -16,7 +16,21 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill }) {
     useEffect(() => {
         if (!isOpen) return;
 
-        if (prefill) {
+        if (editingRecord) {
+            const targetPart = editingRecord.part || "chest";
+            const targetName = editingRecord.name || "";
+            const list = RECOMMEND_EXERCISES[targetPart] || [];
+            const existsInList = list.some((ex) => ex.name === targetName);
+            const savedWeight = Number(editingRecord.weight || 0);
+
+            setPart(targetPart);
+            setName(targetName);
+            setIsCustomName(Boolean(targetName) && !existsInList);
+            setIsBodyweight(savedWeight <= 0);
+            setWeight(savedWeight > 0 ? String(savedWeight) : "");
+            setReps(String(editingRecord.reps || ""));
+            setSets(String(editingRecord.sets || ""));
+        } else if (prefill) {
             const targetPart = prefill.part || "chest";
             const targetName = prefill.name || "";
             const list = RECOMMEND_EXERCISES[targetPart] || [];
@@ -38,7 +52,7 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill }) {
             setReps("");
             setSets("");
         }
-    }, [isOpen, prefill]);
+    }, [isOpen, prefill, editingRecord]);
 
     if (!isOpen) return null;
 
@@ -59,7 +73,7 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill }) {
     };
 
     const handleEnableCustomInput = () => {
-        setIsCustomName(true);
+        setIsCustomName((prev) => !prev);
         setName("");
     };
 
@@ -101,7 +115,10 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill }) {
             <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
                 <div className="sheet-handle" />
                 <div className="sheet-header">
-                    <h2>운동 기록 추가</h2>
+                    <h2>{editingRecord
+                            ? "운동 기록 수정" : targetDate
+                            ? `${targetDate} 기록 추가` : "운동 기록 추가"}
+                    </h2>
                     <button
                         type="button"
                         className="icon-close-btn"
@@ -228,7 +245,7 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill }) {
                     </div>
 
                     <button type="submit" className="submit-btn" disabled={isSaving}>
-                        {isSaving ? "저장 중..." : "기록 저장하기"}
+                        {isSaving ? "저장 중..." : editingRecord ? "수정 완료" : "기록 저장하기"}
                     </button>
                 </form>
             </div>

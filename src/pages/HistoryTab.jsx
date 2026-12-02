@@ -9,7 +9,15 @@ function formatDateKey(year, monthIndex, day) {
     return `${year}-${mm}-${dd}`;
 }
 
-function HistoryTab({ today, records, onRequestDelete }) {
+function HistoryTab({
+    today,
+    records,
+    goalProfile,
+    onRequestDelete,
+    onEdit,
+    onAddForDate,
+    onGoToGoalTab
+}) {
     const [selectedDate, setSelectedDate] = useState(today);
     const [currentMonth, setCurrentMonth] = useState(() => {
         const [y, m] = today.split("-").map(Number);
@@ -61,12 +69,86 @@ function HistoryTab({ today, records, onRequestDelete }) {
         setCurrentMonth(new Date(year, month + 1, 1));
     };
 
+    const weekLabels = ["월", "화", "수", "목", "금", "토", "일"];
+    const recordDateSet = new Set(records.map((item) => item.date));
+
+    const [ty, tm, td] = today.split("-").map(Number);
+    const todayDateObj = new Date(ty, tm - 1, td);
+    const dayOfWeek = todayDateObj.getDay(); // 0(일) ~ 6(토)
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+
+    const weekDays = weekLabels.map((label, idx) => {
+        const d = new Date(ty, tm - 1, td + diffToMonday + idx);
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        const dateStr = `${yyyy}-${mm}-${dd}`;
+        return {
+            label,
+            dateStr,
+            hasWorkout: recordDateSet.has(dateStr),
+            isToday: dateStr === today
+        };
+    });
+
+    const weeklyDoneDays = weekDays.filter((d) => d.hasWorkout).length;
+    const weeklyTargetDays = goalProfile?.weeklyTargetDays || 0;
+    const weeklyProgress =
+        weeklyTargetDays > 0
+            ? Math.min(100, Math.round((weeklyDoneDays / weeklyTargetDays) * 100))
+            : 0;
+
     return (
         <div className="history-page">
             <header className="app-header">
                 <span className="header-date">WORKOUT LOG</span>
                 <h1>운동 히스토리</h1>
             </header>
+
+            <section className="weekly-card">
+                <div className="progress-header">
+                    <span className="weekly-title">이번 주 운동 달성도</span>
+                    {goalProfile ? (
+                        <strong>
+                            {weeklyDoneDays} / {weeklyTargetDays}회 ({weeklyProgress}%)
+                        </strong>
+                    ) : (
+                        <strong>이번 주 {weeklyDoneDays}일 운동</strong>
+                    )}
+                </div>
+
+                <div className="week-day-row">
+                    {weekDays.map((day) => (
+                        <div
+                            key={day.dateStr}
+                            className={`week-day-chip ${day.hasWorkout ? "done" : ""} ${day.isToday ? "is-today" : ""}`}
+                        >
+                            <span>{day.label}</span>
+                            <div className="week-day-dot" />
+                        </div>
+                    ))}
+                </div>
+
+                {goalProfile ? (
+                    <div className="progress-track">
+                        <div
+                            className="progress-fill"
+                            style={{ width: `${weeklyProgress}%` }}
+                        />
+                    </div>
+                ) : (
+                    <div className="goal-empty-banner">
+                        <p>주간 목표 횟수를 설정하면 달성률을 계산해 드립니다.</p>
+                        <button
+                            type="button"
+                            className="go-goal-btn"
+                            onClick={onGoToGoalTab}
+                        >
+                            주간 목표 설정하기 →
+                        </button>
+                    </div>
+                )}
+            </section>
 
             <section className="calendar-card">
                 <div className="calendar-header">
@@ -147,7 +229,13 @@ function HistoryTab({ today, records, onRequestDelete }) {
 
             <section className="history-detail-section">
                 <div className="section-title-row">
-                    <h2>{selectedDate} 기록</h2>
+                    <h2>{selectedDate} 운동 기록</h2>
+                    <button 
+                        type="button"
+                        className="add-date-btn"
+                        onClick={() => onAddForDate(selectedDate)}
+                    > + 기록 추가
+                    </button>
                     <span className="count-badge">
                         {selectedRecords.length}개
                     </span>
@@ -200,13 +288,23 @@ function HistoryTab({ today, records, onRequestDelete }) {
                                             {formatWorkoutDetail(item)}
                                         </span>
                                     </div>
-                                    <button
-                                        type="button"
-                                        className="delete-btn"
-                                        onClick={() => onRequestDelete(item)}
-                                    >
-                                        삭제
-                                    </button>
+                                    
+                                    <div className="record-actions">
+                                        <button
+                                            type="button"
+                                            className="edit-btn"
+                                            onClick={() => onEdit(item)}
+                                        >
+                                            수정
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="delete-btn"
+                                            onClick={() => onRequestDelete(item)}
+                                        >
+                                            삭제
+                                        </button>
+                                    </div>
                                 </li>
                             ))}
                         </ul>

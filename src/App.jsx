@@ -1,14 +1,23 @@
 import { useState, useEffect } from "react";
-import { db } from "./firebase";
 import {
     collection,
     addDoc,
     getDocs,
+    getDoc,
+    setDoc,
     deleteDoc,
+    updateDoc,
     doc,
     query,
     orderBy
 } from "firebase/firestore";
+import {
+    onAuthStateChanged,
+    signInWithPopup,
+    signInAnonymously,
+    signOut
+} from "firebase/auth";
+import { db, auth, googleProvider } from "./firebase";
 import BottomNav from "./components/BottomNav";
 import AddWorkoutSheet from "./components/AddWorkoutSheet";
 import ConfirmModal from "./components/ConfirmModal";
@@ -16,23 +25,30 @@ import OneRmGoalModal from "./components/OneRmGoalModal";
 import RecommendTab from "./pages/RecommendTab";
 import HomeTab from "./pages/HomeTab";
 import HistoryTab from "./pages/HistoryTab";
+import GoalTab from "./pages/GoalTab";
 import "./App.css";
 
 function App() {
+    const [user, setUser] = useState(null);
+    const [authLoading, setAuthLoading] = useState(true);
     const [activeTab, setActiveTab] = useState("home");
     const [records, setRecords] = useState([]);
     const [goals, setGoals] = useState([]);
+    const [goalProfile, setGoalProfile] = useState(null);
     const [isSheetOpen, setIsSheetOpen] = useState(false);
+    const [editingRecord, setEditingRecord] = useState(null);
     const [sheetPrefill, setSheetPrefill] = useState(null);
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [isGoalModalOpen, setIsGoalModalOpen] = useState(false);
+    const [targetDate, setTargetDate] = useState(null);
 
     const today = new Date().toLocaleDateString("sv-SE");
 
     const fetchRecords = async () => {
+        if (!user) return;
         try {
             const q = query(
-                collection(db, "workouts"),
+                collection(db, "users", user.uid, "workouts"),
                 orderBy("createdAt", "desc")
             );
             const snapshot = await getDocs(q);
@@ -47,9 +63,10 @@ function App() {
     };
 
     const fetchGoals = async () => {
+        if (!user) return;
         try {
             const q = query(
-                collection(db, "goals"),
+                collection(db, "users", user.uid, "goals"),
                 orderBy("createdAt", "desc")
             );
             const snapshot = await getDocs(q);
@@ -63,31 +80,130 @@ function App() {
         }
     };
 
+    const fetchGoalProfile = async () => {
+        if (!user) return;
+        try {
+            const ref = doc(db, "users", user.uid, "settings", "profile");
+            const snap = await getDoc(ref);
+            if (snap.exists()) {
+                setGoalProfile(snap.data());
+            } else {
+                setGoalProfile(null);
+            }
+        } catch (error) {
+            console.error("목표 설정 불러오기 실패:", error);
+        }
+    };
+
+    const handleSaveGoalProfile = async (profileData) => {
+        if (!user) return;
+        try {
+            const ref = doc(db, "users", user.uid, "settings", "profile");
+            await setDoc(ref, {
+                ...profileData,
+                updatedAt: new Date().toISOString()
+            });
+            setGoalProfile(profileData);
+            alert("운동 목표가 저장되었습니다.");
+        } catch (error) {
+            console.error("목표 설정 저장 실패:", error);
+            alert("목표 저장에 실패했습니다.");
+        }
+    };
+
     useEffect(() => {
-        fetchRecords();
-        fetchGoals();
+        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+            setUser(currentUser);
+            setAuthLoading(false);
+        });
+        return () => unsubscribe();
     }, []);
 
-    const handleSaveWorkout = async (workoutData) => {
+    useEffect(() => {
+        if (!user) {
+            setRecords([]);
+            setGoals([]);
+            setGoalProfile(null);
+            return;
+        }
+        fetchRecords();
+        fetchGoals();
+        fetchGoalProfile();
+    }, [user]);
+
+    const handleGoogleLogin = async () => {
         try {
-            await addDoc(collection(db, "workouts"), {
-                date: today,
-                ...workoutData,
-                createdAt: Date.now()
-            });
-            fetchRecords();
-            setActiveTab("home");
+            await signInWithPopup(auth, googleProvider);
+        } catch (error) {
+            console.error("구글 로그인 실패:", error);
+            alert("로그인에 실패했습니다.");
+        }
+    };
+
+    const handleGuestLogin = async () => {
+        const ok = window.confirm(
+            "비회원으로 시작하면 현재 브라우저에서만 기록이 유지되며, 다른 브라우저나 기기에서는 저장된 기록을 불러올 수 없습니다.\n그래도 비회원으로 시작할까요?"
+        );
+        if (!ok) return;
+
+        try {
+            await signInAnonymously(auth);
+        } catch (error) {
+            console.error("비회원 로그인 실패:", error);
+            alert("비회원 시작에 실패했습니다.");
+        }
+    };
+
+    const handleLogout = async () => {
+        if (user?.isAnonymous) {
+            const ok = window.confirm(
+                "비회원 상태에서 로그아웃하면 현재 저장된 기록에 다시 접근할 수 없습니다. 로그아웃할까요?"
+            );
+            if (!ok) return;
+        }
+        await signOut(auth);
+    };
+
+    const handleEditWorkout = (record) => {
+        setSheetPrefill(null);
+        setTargetDate(null);
+        setEditingRecord(record);
+        setIsSheetOpen(true);
+    };
+
+    const handleCloseSheet = () => {
+        setIsSheetOpen(false);
+        setSheetPrefill(null);
+        setEditingRecord(null);
+        setTargetDate(null);
+    };
+
+    const handleSaveWorkout = async (workoutData) => {
+        if (!user) return false;
+        try {
+            if (editingRecord) {
+                const docRef = doc(db, "users", user.uid, "workouts", editingRecord.id);
+                await updateDoc(docRef, workoutData);
+            } else {
+                await addDoc(collection(db, "users", user.uid, "workouts"), {
+                    ...workoutData,
+                    date: targetDate || today,
+                    createdAt: new Date().toISOString()
+                });
+            }
+            await fetchRecords();
             return true;
         } catch (error) {
-            console.error("저장 실패:", error);
-            alert("저장에 실패했습니다. 개발자 도구 콘솔을 확인해 주세요.");
+            console.error("운동 기록 저장/수정 실패:", error);
+            alert("저장에 실패했습니다.");
             return false;
         }
     };
 
     const handleSaveGoal = async (goalData) => {
+        if (!user) return;
         try {
-            await addDoc(collection(db, "goals"), {
+            await addDoc(collection(db, "users", user.uid, "goals"), {
                 ...goalData,
                 createdAt: Date.now()
             });
@@ -98,10 +214,10 @@ function App() {
     };
 
     const handleConfirmDelete = async () => {
-        if (!deleteTarget) return;
+        if (!deleteTarget || !user) return;
 
         try {
-            await deleteDoc(doc(db, "workouts", deleteTarget.id));
+            await deleteDoc(doc(db, "users", user.uid, "workouts", deleteTarget.id));
             setDeleteTarget(null);
             fetchRecords();
         } catch (error) {
@@ -111,11 +227,22 @@ function App() {
 
     const handleOpenEmptySheet = () => {
         setSheetPrefill(null);
+        setEditingRecord(null);
+        setTargetDate(null);
         setIsSheetOpen(true);
     };
 
     const handleQuickRecord = (exerciseInfo) => {
+        setEditingRecord(null);
+        setTargetDate(null);
         setSheetPrefill(exerciseInfo);
+        setIsSheetOpen(true);
+    };
+
+    const handleAddForDate = (dateStr) => {
+        setTargetDate(dateStr);
+        setSheetPrefill(null);
+        setEditingRecord(null);
         setIsSheetOpen(true);
     };
 
@@ -133,8 +260,72 @@ function App() {
         0
     );
 
+    if (authLoading) {
+        return (
+            <div
+                className="app-shell"
+                style={{ display: "flex", alignItems: "center", justifyContent: "center" }}
+            >
+                <p style={{ color: "var(--text-sub)" }}>불러오는 중...</p>
+            </div>
+        );
+    }
+
+    if (!user) {
+        return (
+            <div
+                className="app-shell"
+                style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: "24px",
+                    gap: "16px",
+                    textAlign: "center"
+                }}
+            >
+                <h1 style={{ fontSize: "24px", fontWeight: 800 }}>운동 기록장</h1>
+                <p style={{ fontSize: "14px", color: "var(--text-sub)" }}>
+                    구글 계정으로 로그인하고 나만의 운동 기록을 관리하세요.
+                </p>
+                <button
+                    type="button"
+                    className="submit-btn"
+                    style={{ width: "100%", maxWidth: "280px" }}
+                    onClick={handleGoogleLogin}
+                >
+                    Google 계정으로 시작하기
+                </button>
+                <button
+                    type="button"
+                    className="guest-btn"
+                    onClick={handleGuestLogin}
+                >
+                    비회원으로 시작하기
+                </button>
+                <p style={{ fontSize: "12px", color: "var(--text-sub)", marginTop: "-4px" }}>
+                    * 비회원은 다른 브라우저/기기에서 기록이 연동되지 않습니다.
+                </p>
+            </div>
+        );
+    }
+
     return (
         <div className="app-shell">
+            <header className="user-bar">
+                <span className="user-badge">
+                    {user.isAnonymous ? "비회원 체험 중" : `${user.displayName || "회원"}님`}
+                </span>
+                <button
+                    type="button"
+                    className="logout-btn"
+                    onClick={handleLogout}
+                >
+                    로그아웃
+                </button>
+            </header>
+
             <main className="app-content">
                 {activeTab === "home" && (
                     <HomeTab
@@ -142,10 +333,13 @@ function App() {
                         records={records}
                         todayRecords={todayRecords}
                         goals={goals}
+                        goalProfile={goalProfile}
                         todayVolume={todayVolume}
                         todaySets={todaySets}
                         onRequestDelete={setDeleteTarget}
                         onOpenGoalModal={() => setIsGoalModalOpen(true)}
+                        onEdit={handleEditWorkout}
+                        onGoToGoalTab={() => setActiveTab("goal")}
                     />
                 )}
 
@@ -153,11 +347,25 @@ function App() {
                     <RecommendTab onQuickRecord={handleQuickRecord} />
                 )}
 
+                {activeTab === "goal" && (
+                    <GoalTab
+                        goalProfile={goalProfile}
+                        onSaveGoalProfile={handleSaveGoalProfile}
+                        goals={goals}
+                        records={records}
+                        onOpenGoalModal={() => setIsGoalModalOpen(true)}
+                    />
+                )}
+
                 {activeTab === "history" && (
                     <HistoryTab
                         today={today}
                         records={records}
+                        goalProfile={goalProfile}
                         onRequestDelete={setDeleteTarget}
+                        onEdit={handleEditWorkout}
+                        onAddForDate={handleAddForDate}
+                        onGoToGoalTab={() => setActiveTab("goal")}
                     />
                 )}
             </main>
@@ -177,9 +385,11 @@ function App() {
 
             <AddWorkoutSheet
                 isOpen={isSheetOpen}
-                onClose={() => setIsSheetOpen(false)}
+                onClose={handleCloseSheet}
                 onSave={handleSaveWorkout}
                 prefill={sheetPrefill}
+                editingRecord={editingRecord}
+                targetDate={targetDate}
             />
 
             <ConfirmModal

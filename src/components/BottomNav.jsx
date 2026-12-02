@@ -27,6 +27,25 @@ function BottomNav({ activeTab, onChangeTab }) {
                 </svg>
             )
         },
+        { 
+            id: "goal",
+            label: "목표",
+            icon: (
+                <svg
+                    width="22"
+                    height="22"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                >
+                    <circle cx="12" cy="12" r="9" />
+                    <circle cx="12" cy="12" r="5" />
+                    <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+                </svg>
+            ) },
         {
             id: "history",
             label: "기록",

@@ -1,3 +1,4 @@
+import { GOAL_PRESETS } from "../data/goalGuides";
 import MuscleMap from "../components/MuscleMap";
 import {
     getPartLabel,
@@ -10,10 +11,13 @@ function HomeTab({
     records,
     todayRecords,
     goals,
+    goalProfile,
     todayVolume,
     todaySets,
     onRequestDelete,
-    onOpenGoalModal
+    onEdit,
+    onOpenGoalModal,
+    onGoToGoalTab
 }) {
     const todayActiveParts = [
         ...new Set(todayRecords.map((item) => item.part).filter(Boolean))
@@ -25,6 +29,14 @@ function HomeTab({
         records,
         goals
     );
+
+    const currentPreset = goalProfile ? GOAL_PRESETS[goalProfile.goalType] : null;
+    const dailyTargetSets = goalProfile?.dailyTargetSets || 0;
+    const todayExerciseCount = new Set(todayRecords.map((item) => item.name)).size;
+    const todayProgress =
+        dailyTargetSets > 0
+            ? Math.min(100, Math.round((todaySets / dailyTargetSets) * 100))
+            : 0;
 
     return (
         <>
@@ -44,19 +56,53 @@ function HomeTab({
                 </div>
             </header>
 
-            <section className="summary-grid">
-                <div className="summary-card">
-                    <span className="summary-label">오늘 든 무게</span>
-                    <strong className="summary-value">
-                        {todayVolume.toLocaleString()} <small>kg</small>
-                    </strong>
+            <section className="today-summary-card">
+                <div className="today-summary-top">
+                    <div>
+                        <span className="summary-label">오늘 운동 요약</span>
+                        <div className="today-summary-stats">
+                            <strong>{todayExerciseCount}종목</strong>
+                            <span>·</span>
+                            <strong>{todaySets}세트</strong>
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        className="goal-mode-pill"
+                        onClick={onGoToGoalTab}
+                    >
+                        {currentPreset ? `${currentPreset.label} 모드` : "목표 미설정"}
+                    </button>
                 </div>
-                <div className="summary-card">
-                    <span className="summary-label">완료 세트</span>
-                    <strong className="summary-value">
-                        {todaySets} <small>세트</small>
-                    </strong>
-                </div>
+
+                {goalProfile ? (
+                    <div className="today-progress-area">
+                        <div className="progress-header">
+                            <span>오늘의 달성도</span>
+                            <strong>
+                                {todayProgress}% ({todaySets} / {dailyTargetSets}세트)
+                            </strong>
+                        </div>
+                        <div className="progress-track">
+                            <div
+                                className="progress-fill"
+                                style={{ width: `${todayProgress}%` }}
+                            />
+                        </div>
+                    </div>
+                ) : (
+                    <div className="goal-empty-banner">
+                        <p>운동 목표를 설정하면 오늘의 달성도가 표시됩니다.</p>
+                        <button
+                            type="button"
+                            className="go-goal-btn"
+                            onClick={onGoToGoalTab}
+                        >
+                            목표 설정하기 →
+                        </button>
+                    </div>
+                )}
             </section>
 
             <section className="muscle-dashboard-card">
@@ -137,13 +183,22 @@ function HomeTab({
                                         {formatWorkoutDetail(item)}
                                     </span>
                                 </div>
-                                <button
-                                    type="button"
-                                    className="delete-btn"
-                                    onClick={() => onRequestDelete(item)}
-                                >
-                                    삭제
-                                </button>
+                                <div className="record-actions">
+                                    <button
+                                        type="button"
+                                        className="edit-btn"
+                                        onClick={() => onEdit(item)}
+                                    >
+                                        수정
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="delete-btn"
+                                        onClick={() => onRequestDelete(item)}
+                                    >
+                                        삭제
+                                    </button>
+                                </div>
                             </li>
                         ))}
                     </ul>
