@@ -1,0 +1,1521 @@
+:root {
+    /* [모노 다크 + 코랄 히트맵 테마] */
+    --bg-outer: #08090b;
+    --bg-app: #0f1115;
+    --bg-surface: #171a20;
+    --bg-elevated: #22262f;
+    --border-color: #292e38;
+
+    --text-main: #f3f4f6;
+    --text-sub: #8e96a4;
+
+    /* 조작 UI*/
+    --accent: #f3f4f6;
+    --accent-hover: #d1d5db;
+    --accent-soft: rgba(255, 255, 255, 0.1);
+    --accent-text: #0f1115;
+
+    /* 근육 히트맵 : 코랄 레드 2단계 */
+    --muscle-idle: #2a2f3a;
+    --muscle-secondary: #7c3238; /* 협응근 (연한 코랄) */
+    --muscle-primary: #ff4d4f;   /* 주동근 (진한 코랄) */
+    --muscle-lv1: #6b2d34;       /* 강도 1단계 (1~3) */
+    --muscle-lv2: #c93b42;       /* 강도 2단계 (4~7) */
+    --muscle-lv3: #ff4d4f;       /* 강도 3단계 (8~10) */
+
+    --danger: #ef4444;
+    --danger-hover: #dc2626;
+    --overlay: rgba(0, 0, 0, 0.72);
+
+    /* [참고: 나중에 색 바꿀 때 복붙용 프리셋]
+       - 에메랄드 민트: --accent: #10b981; --accent-hover: #059669; --accent-soft: rgba(16, 185, 129, 0.16); --accent-glow: rgba(16, 185, 129, 0.45);
+       - 볼트 라임:     --accent: #a3e635; --accent-hover: #84cc16; --accent-soft: rgba(163, 230, 53, 0.16); --accent-glow: rgba(163, 230, 53, 0.45); --accent-text: #0f1115;
+       - 강렬한 레드:   --accent: #f43f5e; --accent-hover: #e11d48; --accent-soft: rgba(244, 63, 94, 0.16); --accent-glow: rgba(244, 63, 94, 0.45);
+    */
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    display: block;
+    background-color: var(--bg-outer);
+    color: var(--text-main);
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+    font-family: inherit;
+}
+
+#root {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    text-align: left;
+}
+
+/* =========================================================
+   모바일 앱 프레임 레이아웃
+   ========================================================= */
+.app-shell {
+    position: relative;
+    max-width: 480px;
+    min-height: 100vh;
+    margin: 0 auto;
+    background-color: var(--bg-app);
+    border-left: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
+}
+
+.app-content {
+    padding: 28px 20px 110px;
+}
+
+.app-header {
+    margin-bottom: 20px;
+}
+
+.header-date {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--accent);
+    margin-bottom: 4px;
+}
+
+.app-header h1 {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+/* =========================================================
+   상단 요약 대시보드
+   ========================================================= */
+.summary-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 28px;
+}
+
+.summary-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.summary-label {
+    font-size: 13px;
+    color: var(--text-sub);
+}
+
+.summary-value {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.summary-value small {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+/* =========================================================
+   운동 목록 카드
+   ========================================================= */
+.section-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.section-title-row h2 {
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.count-badge {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-sub);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+.empty-box {
+    background-color: var(--bg-surface);
+    border: 1px dashed var(--border-color);
+    border-radius: 16px;
+    padding: 40px 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.empty-box p {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.empty-box span {
+    font-size: 13px;
+    color: var(--text-sub);
+}
+
+.record-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.record-item {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    padding: 16px;
+    border-radius: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.record-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.record-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.part-badge {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    background-color: var(--accent-soft);
+    padding: 3px 8px;
+    border-radius: 6px;
+}
+
+.record-date {
+    font-size: 12px;
+    color: var(--text-sub);
+}
+
+.record-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.record-detail {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+.delete-btn {
+    flex-shrink: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background-color: var(--bg-elevated);
+    color: var(--text-sub);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.delete-btn:hover {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+/* =========================================================
+   근육 추천 탭 & SVG 일러스트 (2단계 핵심)
+   ========================================================= */
+.muscle-stage-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    padding: 16px;
+    margin-bottom: 24px;
+}
+
+.stage-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.selected-part-pill {
+    font-size: 13px;
+    color: var(--text-sub);
+}
+
+.selected-part-pill strong {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.view-toggle {
+    display: flex;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 3px;
+    gap: 2px;
+}
+
+.view-toggle-btn {
+    padding: 6px 12px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-sub);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.view-toggle-btn.active {
+    background-color: var(--accent);
+    color: var(--accent-text);
+}
+.muscle-map-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 8px 0 12px;
+}
+
+.muscle-map-wrap svg {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
+.muscle-map-wrap polygon {
+    transition: fill 0.18s ease, opacity 0.18s ease;
+}
+
+.muscle-map-wrap.clickable polygon {
+    cursor: pointer;
+}
+
+.muscle-map-wrap.clickable polygon:hover {
+    opacity: 0.78;
+}
+
+.stage-guide {
+    font-size: 12px;
+    color: var(--text-sub);
+    text-align: center;
+    margin-bottom: 14px;
+}
+
+.recommend-chip-row {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+}
+
+.mini-chip {
+    padding: 8px 0;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-app);
+    color: var(--text-sub);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.mini-chip.active {
+    border-color: var(--accent);
+    background-color: var(--accent-soft);
+    color: var(--accent);
+}
+
+.recommend-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.recommend-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.recommend-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.recommend-title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.recommend-title-wrap strong {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.recommend-tags {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.sub-target-tag {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+    background-color: var(--bg-elevated);
+    padding: 3px 8px;
+    border-radius: 6px;
+}
+
+.bw-tag {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    background-color: var(--accent-soft);
+    padding: 3px 8px;
+    border-radius: 6px;
+}
+
+.quick-record-btn {
+    flex-shrink: 0;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 10px;
+    background-color: var(--accent);
+    color: var(--accent-text);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.quick-record-btn:hover {
+    background-color: var(--accent-hover);
+}
+
+.recommend-tip {
+    font-size: 13px;
+    color: var(--text-sub);
+    line-height: 1.5;
+}
+
+/* =========================================================
+   준비 중인 탭 화면
+   ========================================================= */
+.placeholder-tab {
+    padding: 80px 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.placeholder-tab h2 {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.placeholder-tab p {
+    font-size: 14px;
+    color: var(--text-sub);
+    line-height: 1.5;
+}
+
+/* =========================================================
+   우측 하단 플로팅 + 버튼 (FAB)
+   ========================================================= */
+.fab-btn {
+    position: fixed;
+    bottom: 84px;
+    right: max(20px, calc(50% - 220px));
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: none;
+    background-color: var(--accent);
+    color: var(--accent-text);
+    font-size: 30px;
+    font-weight: 400;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    transition: transform 0.15s ease, background-color 0.15s ease;
+    z-index: 20;
+}
+
+.fab-btn:hover {
+    background-color: var(--accent-hover);
+    transform: translateY(-2px);
+}
+
+.fab-btn:active {
+    transform: scale(0.95);
+}
+
+/* =========================================================
+   하단 고정 탭 바 (Bottom Navigation)
+   ========================================================= */
+.bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 480px;
+    height: 68px;
+    background-color: var(--bg-surface);
+    border-top: 1px solid var(--border-color);
+    border-left: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    z-index: 30;
+}
+
+.nav-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: color 0.15s ease;
+}
+
+.nav-icon {
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.nav-icon svg {
+    width: 22px;
+    height: 22px;
+}
+
+.nav-label {
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.nav-btn.active {
+    color: var(--accent);
+}
+
+/* =========================================================
+   아래에서 올라오는 바텀 시트 (AddWorkoutSheet)
+   ========================================================= */
+.sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background-color: var(--overlay);
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    z-index: 50;
+}
+
+.sheet-panel {
+    width: 100%;
+    max-width: 480px;
+    background-color: var(--bg-surface);
+    border-top: 1px solid var(--border-color);
+    border-radius: 24px 24px 0 0;
+    padding: 12px 20px 28px;
+    animation: slideUp 0.22s ease-out;
+}
+
+@keyframes slideUp {
+    from {
+        transform: translateY(100%);
+    }
+    to {
+        transform: translateY(0);
+    }
+}
+
+.sheet-handle {
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background-color: var(--border-color);
+    margin: 0 auto 16px;
+}
+
+.sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.sheet-header h2 {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.icon-close-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background-color: var(--bg-elevated);
+    color: var(--text-sub);
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.workout-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+}
+
+.input-group label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+.part-chip-group {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.part-chip {
+    padding: 10px 0;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-app);
+    color: var(--text-sub);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.part-chip.active {
+    border-color: var(--accent);
+    background-color: var(--accent-soft);
+    color: var(--accent);
+}
+
+.weight-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.weight-hint {
+    font-size: 12px;
+    color: var(--text-sub);
+}
+
+.bodyweight-toggle {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-app);
+    color: var(--text-sub);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.bodyweight-toggle.active {
+    border-color: var(--accent);
+    background-color: var(--accent-soft);
+    color: var(--accent);
+}
+
+.input-group input {
+    width: 100%;
+    padding: 13px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background-color: var(--bg-app);
+    color: var(--text-main);
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.15s ease;
+}
+
+.input-group input:focus {
+    border-color: var(--accent);
+}
+
+.input-group input:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.number-row {
+    display: flex;
+    gap: 10px;
+}
+
+.submit-btn {
+    margin-top: 4px;
+    padding: 15px;
+    border: none;
+    border-radius: 12px;
+    background-color: var(--accent);
+    color: var(--accent-text);
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.submit-btn:hover {
+    background-color: var(--accent-hover);
+}
+
+.submit-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* =========================================================
+   커스텀 삭제 확인 모달 (ConfirmModal)
+   ========================================================= */
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background-color: var(--overlay);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 60;
+}
+
+.modal-box {
+    width: 100%;
+    max-width: 340px;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    padding: 24px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.modal-box h3 {
+    font-size: 17px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.modal-record-preview {
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.modal-record-preview strong {
+    font-size: 15px;
+    color: var(--text-main);
+}
+
+.modal-record-preview span {
+    font-size: 13px;
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.modal-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.btn-secondary,
+.btn-danger {
+    padding: 12px;
+    border-radius: 10px;
+    border: none;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.btn-secondary {
+    background-color: var(--bg-elevated);
+    color: var(--text-main);
+}
+
+.btn-danger {
+    background-color: var(--danger);
+    color: #ffffff;
+}
+
+.btn-danger:hover {
+    background-color: var(--danger-hover);
+}
+
+/* =========================================================
+   홈 화면 미니 근육 대시보드 (3단계)
+   ========================================================= */
+
+.muscle-dashboard-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    padding: 16px;
+    margin-bottom:28px;
+}
+
+.dashboard-card-header {
+    display:flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+
+.dashboard-card-header h2 {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.active-part-tags {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.idle-tag {
+    font-size: 12px;
+    color: var(--text-sub);
+}
+
+.mini-muscle-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.mini-muscle-box {
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 12px 8px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.mini-muscle-box .muscle-map-wrap {
+    width: 115px;
+    padding: 0;
+}
+
+.mini-muscle-box svg {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+.mini-muscle-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+/* =========================================================
+   운동 히스토리 달력 탭 (4단계)
+   ========================================================= */
+.calendar-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    padding: 18px 16px;
+    margin-bottom: 24px;
+}
+
+.calendar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+}
+
+.calendar-title-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+
+.calendar-title-group h2 {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.month-count-text {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+}
+
+.month-nav-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-app);
+    color: var(--text-main);
+    font-size: 20px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+}
+
+.month-nav-btn:hover {
+    border-color: var(--accent);
+}
+
+.calendar-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    text-align: center;
+    margin-bottom: 8px;
+}
+
+.calendar-weekdays span {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-sub);
+    padding: 4px 0;
+}
+
+.calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+}
+
+.calendar-cell {
+    aspect-ratio: 1 / 1;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background-color: transparent;
+    color: var(--text-main);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.calendar-cell.empty {
+    cursor: default;
+}
+
+.calendar-cell:not(.empty):hover {
+    background-color: var(--bg-elevated);
+}
+
+.calendar-cell.today {
+    border-color: var(--border-color);
+    background-color: var(--bg-app);
+}
+
+.calendar-cell.selected {
+    background-color: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.day-number {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.workout-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background-color: transparent;
+}
+
+.workout-dot.visible {
+    background-color: var(--accent);
+}
+
+.calendar-cell.selected .workout-dot.visible {
+    background-color: var(--accent-text);
+}
+
+.day-summary-bar {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.day-summary-stats {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 13px;
+    color: var(--text-sub);
+}
+
+.day-summary-stats strong {
+    color: var(--text-main);
+    font-weight: 700;
+    margin-left: 4px;
+}
+
+/* =========================================================
+   주동근 · 협응근 범례 & 달력 코랄 포인트 (5단계)
+   ========================================================= */
+.muscle-legend {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-bottom: 10px;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+.legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.legend-dot.primary {
+    background-color: var(--muscle-primary);
+}
+
+.legend-dot.secondary {
+    background-color: var(--muscle-secondary);
+}
+
+.recommend-card.previewing {
+    border-color: var(--muscle-primary);
+}
+
+/* 달력 출석 점만 코랄로 포인트 */
+.workout-dot.visible {
+    background-color: var(--muscle-primary);
+}
+
+/* =========================================================
+   @emmorts/body-muscles 테마 커스텀 & 1RM 목표 모달
+   ========================================================= */
+.muscle-map-wrap {
+    width: 100%;
+    --bm-padding: 0;
+    --bm-max-width: 240px;
+    --bm-max-height: 320px;
+    --bm-background-fill: #94a3b8;
+    --bm-background-opacity: 0.08;
+    --bm-region-stroke: #0f1115;
+    --bm-region-stroke-width: 0.25;
+    --bm-region-inactive-opacity: 0.85;
+    --bm-tooltip-bg: rgba(15, 17, 21, 0.94);
+    --bm-tooltip-color: #f3f4f6;
+}
+
+.mini-muscle-box .muscle-map-wrap {
+    width: 120px;
+    --bm-max-width: 120px;
+    --bm-max-height: 190px;
+}
+
+.header-top-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.goal-open-btn {
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: var(--muscle-lv3);
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+}
+
+.goal-open-btn:hover {
+    border-color: var(--accent-hover);
+}
+
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background-color: var(--overlay);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 60;
+}
+
+.goal-modal {
+    width: 92%;
+    max-width: 400px;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    padding: 20px;
+}
+
+.goal-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.goal-modal-header h2 {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.close-btn {
+    background: none;
+    border: none;
+    color: var(--text-sub);
+    font-size: 18px;
+    cursor: pointer;
+}
+
+.goal-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.form-group label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+.calc-box {
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.calc-box-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+.calc-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 8px;
+}
+
+.calc-row input,
+.goal-form input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-elevated);
+    color: var(--text-main);
+    font-size: 14px;
+}
+
+.calc-btn {
+    padding: 0 14px;
+    border-radius: 10px;
+    border: none;
+    background-color: var(--accent);
+    color: var(--accent-text);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.goal-input-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.form-error {
+    font-size: 12px;
+    color: var(--danger);
+    font-weight: 600;
+}
+
+.save-goal-btn {
+    width: 100%;
+    padding: 13px;
+    border-radius: 12px;
+    border: none;
+    background-color: var(--muscle-lv3);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+
+/* 3단계 강도 범례 점 */
+.legend-dot.lv1 {
+    background-color: var(--muscle-lv1);
+}
+.legend-dot.lv2 {
+    background-color: var(--muscle-lv2);
+}
+.legend-dot.lv3 {
+    background-color: var(--muscle-lv3);
+}
+
+
+/* =========================================================
+   장비/인기 필터 칩 & 주동근·협력근 비율 패널
+   ========================================================= */
+.filter-chip-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 10px;
+    margin-bottom: 6px;
+    scrollbar-width: none;
+}
+
+.filter-chip-row::-webkit-scrollbar {
+    display: none;
+}
+
+.filter-chip {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-surface);
+    color: var(--text-sub);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.filter-chip.active {
+    border-color: var(--muscle-lv3);
+    background-color: rgba(255, 77, 79, 0.14);
+    color: var(--text-main);
+}
+
+.popular-tag {
+    font-size: 11px;
+    font-weight: 700;
+    color: #ff8587;
+    background-color: rgba(255, 77, 79, 0.14);
+    padding: 3px 7px;
+    border-radius: 6px;
+}
+
+.muscle-ratio-panel {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+
+.ratio-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+}
+
+.ratio-pill strong {
+    color: var(--text-main);
+    font-weight: 700;
+}
+
+.ratio-pill.lv3 {
+    border-color: rgba(255, 77, 79, 0.55);
+}
+
+.ratio-pill.lv2 {
+    border-color: rgba(201, 59, 66, 0.45);
+}
+
+.ratio-pill.lv1 {
+    border-color: rgba(107, 45, 52, 0.5);
+}
+
+
+/* =========================================================
+   + 기록 시트 종목 스크롤 선택 & 1RM 종목 콤보 드롭다운
+   ========================================================= */
+.exercise-picker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.custom-input-btn {
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-app);
+    color: var(--text-sub);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.custom-input-btn.active {
+    border-color: var(--accent);
+    background-color: var(--accent-soft);
+    color: var(--accent);
+}
+
+.exercise-scroll-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 176px;
+    overflow-y: auto;
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-app);
+}
+
+.exercise-option-btn {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background-color: var(--bg-surface);
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.exercise-option-btn:hover {
+    background-color: var(--bg-elevated);
+}
+
+.exercise-option-btn.selected {
+    border-color: var(--accent);
+    background-color: var(--accent-soft);
+}
+
+.exercise-option-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.exercise-option-sub {
+    font-size: 11px;
+    color: var(--text-sub);
+    flex-shrink: 0;
+}
+
+.combo-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.combo-input-wrap input {
+    padding-right: 40px;
+}
+
+.combo-toggle-btn {
+    position: absolute;
+    right: 6px;
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-sub);
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.goal-dropdown-list {
+    margin-top: 4px;
+    max-height: 170px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-app);
+}
+
+.dropdown-section-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-sub);
+    padding: 4px 6px 2px;
+}
+
+.goal-dropdown-item {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: none;
+    background-color: transparent;
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+    cursor: pointer;
+}
+
+.goal-dropdown-item:hover {
+    background-color: var(--bg-elevated);
+}
+
+.goal-dropdown-item.active {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+}
+
+.dropdown-tag {
+    font-size: 11px;
+    color: var(--text-sub);
+}

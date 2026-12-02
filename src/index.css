@@ -1,0 +1,8 @@
+/* Vite 기본 스타일 충돌 방지용 초기화 파일 */
+html,
+body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100vh;
+}
