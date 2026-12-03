@@ -13,6 +13,8 @@ export const GOAL_PRESETS = {
         hrMaxRatio: 0.75,
         defaultDailySets: 12,
         defaultWeeklyDays: 4,
+        defaultSets: 3,
+        defaultReps: 12,
         tip: "중량을 무리하게 올리기보다 세트 간 휴식을 짧게 가져가 심박수를 유지하는 게 핵심입니다."
     },
     leanmass: {
@@ -29,6 +31,8 @@ export const GOAL_PRESETS = {
         hrMaxRatio: 0.7,
         defaultDailySets: 16,
         defaultWeeklyDays: 4,
+        defaultSets: 4,
+        defaultReps: 10,
         tip: "점진적 과부하에 집중하되, 유산소는 웨이트 수행 능력을 해치지 않는 선에서 가볍게 붙이세요."
     },
     bulk: {
@@ -45,10 +49,22 @@ export const GOAL_PRESETS = {
         hrMaxRatio: 0.65,
         defaultDailySets: 18,
         defaultWeeklyDays: 5,
+        defaultSets: 4,
+        defaultReps: 6,
         tip: "세트 간 충분한 휴식으로 다음 세트 중량 수행력을 최대치로 끌어올리는 게 우선입니다."
     }
 };
 
+// 처음 접속한 유저에게 바로 적용되는 기본 목표 (별도 설정 없이 바로 사용 가능)
+export const DEFAULT_GOAL_PROFILE = {
+    goalType: "leanmass",
+    dailyTargetSets: 16,
+    weeklyTargetDays: 4,
+    age: "",
+    isDefault: true
+};
+
+// 추정 1RM 계산 (Epley 공식)
 export const calcEstimated1RM = (weight, reps) => {
     const w = Number(weight || 0);
     const r = Number(reps || 0);
@@ -57,8 +73,10 @@ export const calcEstimated1RM = (weight, reps) => {
     return Math.round(w * (1 + r / 30) * 10) / 10;
 };
 
+// 헬스장 원판 기준 2.5kg 단위로 반올림
 export const roundToPlate = (kg) => Math.round(kg / 2.5) * 2.5;
 
+// 목표 %1RM에 맞춘 권장 작업 중량 범위 계산
 export const calcWorkingWeightRange = (oneRm, preset) => {
     if (!oneRm || oneRm <= 0 || !preset) return null;
     const minKg = roundToPlate(oneRm * preset.intensityMin);
@@ -66,6 +84,7 @@ export const calcWorkingWeightRange = (oneRm, preset) => {
     return { minKg, maxKg };
 };
 
+// 나이 기반 목표 유산소 심박수 구간 (bpm)
 export const calcTargetHeartRate = (age, preset) => {
     const parsedAge = Number(age);
     if (!parsedAge || parsedAge < 10 || parsedAge > 100 || !preset) return null;

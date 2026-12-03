@@ -26,6 +26,7 @@ import RecommendTab from "./pages/RecommendTab";
 import HomeTab from "./pages/HomeTab";
 import HistoryTab from "./pages/HistoryTab";
 import GoalTab from "./pages/GoalTab";
+import { DEFAULT_GOAL_PROFILE } from "./data/goalGuides";
 import "./App.css";
 
 function App() {
@@ -44,6 +45,47 @@ function App() {
 
     const getTodayString = () => new Date().toLocaleDateString("sv-SE");
     const [today, setToday] = useState(getTodayString);
+
+    const [todayPlan, setTodayPlan] = useState(null);
+
+    useEffect(() => {
+        if (!user) {
+            setTodayPlan(null);
+            return;
+        }
+        try {
+            const saved = localStorage.getItem(`workout_plan_${user.uid}_${today}`);
+            setTodayPlan(saved ? JSON.parse(saved) : null);
+        } catch {
+            setTodayPlan(null);
+        }
+    }, [user, today]);
+
+    const saveTodayPlan = (nextPlan) => {
+        setTodayPlan(nextPlan);
+        if (!user) return;
+        const key = `workout_plan_${user.uid}_${today}`;
+        if (nextPlan && nextPlan.items?.length > 0) {
+            localStorage.setItem(key, JSON.stringify(nextPlan));
+        } else {
+            localStorage.removeItem(key);
+        }
+    };
+
+    const handleStartRoutine = (planData) => {
+        saveTodayPlan(planData);
+        setActiveTab("home");
+    };
+
+    const handleRemovePlanItem = (uid) => {
+        if (!todayPlan) return;
+        const nextItems = todayPlan.items.filter((item) => item.uid !== uid);
+        saveTodayPlan(nextItems.length > 0 ? { ...todayPlan, items: nextItems } : null);
+    };
+
+    const handleClearPlan = () => {
+        saveTodayPlan(null);
+    };
 
     useEffect(() => {
         const syncToday = () => {
@@ -270,6 +312,7 @@ function App() {
         setIsSheetOpen(true);
     };
 
+    const effectiveGoalProfile = goalProfile || DEFAULT_GOAL_PROFILE;
     const todayRecords = records.filter((item) => item.date === today);
     const todayVolume = todayRecords.reduce(
         (sum, item) =>
@@ -357,18 +400,25 @@ function App() {
                         records={records}
                         todayRecords={todayRecords}
                         goals={goals}
-                        goalProfile={goalProfile}
-                        todayVolume={todayVolume}
+                        goalProfile={effectiveGoalProfile}
                         todaySets={todaySets}
+                        todayPlan={todayPlan}
                         onRequestDelete={setDeleteTarget}
-                        onOpenGoalModal={() => setIsGoalModalOpen(true)}
                         onEdit={handleEditWorkout}
+                        onQuickRecord={handleQuickRecord}
+                        onStartRoutine={handleStartRoutine}
+                        onRemovePlanItem={handleRemovePlanItem}
+                        onClearPlan={handleClearPlan}
                         onGoToGoalTab={() => setActiveTab("goal")}
+                        onGoToRecommendTab={() => setActiveTab("recommend")}
                     />
                 )}
 
                 {activeTab === "recommend" && (
-                    <RecommendTab onQuickRecord={handleQuickRecord} />
+                    <RecommendTab
+                        onQuickRecord={handleQuickRecord}
+                        onStartRoutine={handleStartRoutine}
+                    />
                 )}
 
                 {activeTab === "goal" && (
@@ -385,7 +435,7 @@ function App() {
                     <HistoryTab
                         today={today}
                         records={records}
-                        goalProfile={goalProfile}
+                        goalProfile={effectiveGoalProfile}
                         onRequestDelete={setDeleteTarget}
                         onEdit={handleEditWorkout}
                         onAddForDate={handleAddForDate}
@@ -414,6 +464,8 @@ function App() {
                 prefill={sheetPrefill}
                 editingRecord={editingRecord}
                 targetDate={targetDate}
+                records={records}
+                goalProfile={effectiveGoalProfile}
             />
 
             <ConfirmModal

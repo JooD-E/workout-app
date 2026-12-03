@@ -2162,3 +2162,387 @@ input {
         padding-top: 0;
     }
 }
+/* ===== 홈 단순화 & 최근 기록 자동 불러오기 ===== */
+.today-progress-pct {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--accent);
+}
+
+.empty-cta-btn {
+    margin-top: 12px;
+    padding: 9px 14px;
+    border-radius: 10px;
+    border: none;
+    background-color: var(--accent);
+    color: var(--accent-text);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.history-prefill-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border-color);
+    font-size: 12px;
+    color: var(--text-main);
+}
+
+.history-reset-btn {
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background-color: transparent;
+    color: var(--text-sub);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.history-reset-btn:hover {
+    color: var(--text-main);
+    border-color: var(--text-sub);
+}
+
+/* ===== 추천 루틴 모드 & 커스텀 편집 ===== */
+.mode-switch {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 10px;
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-color);
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.mode-switch-btn {
+    padding: 6px 10px;
+    border-radius: 7px;
+    border: none;
+    background-color: transparent;
+    color: var(--text-sub);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.mode-switch-btn.active {
+    background-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.routine-selector-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.routine-select-card {
+    text-align: left;
+    padding: 12px;
+    border-radius: 14px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-surface);
+    color: var(--text-main);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    cursor: pointer;
+    min-width: 0;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.routine-select-card.active {
+    border-color: var(--accent);
+    background-color: var(--bg-elevated);
+}
+
+.routine-select-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.routine-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: var(--text-main);
+}
+
+.routine-count {
+    font-size: 11px;
+    color: var(--text-sub);
+}
+
+.routine-select-card strong {
+    font-size: 13px;
+    line-height: 1.3;
+    word-break: keep-all;
+}
+
+.routine-select-card p {
+    margin: 0;
+    font-size: 11px;
+    color: var(--text-sub);
+    line-height: 1.35;
+    word-break: keep-all;
+}
+
+.routine-builder-card,
+.active-plan-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.routine-builder-head,
+.active-plan-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.routine-builder-head h3,
+.active-plan-head h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.routine-builder-head span {
+    display: block;
+    margin-top: 3px;
+    font-size: 12px;
+    color: var(--text-sub);
+}
+
+.routine-reset-btn {
+    padding: 5px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: transparent;
+    color: var(--text-sub);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.routine-item-list,
+.plan-checklist {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.routine-item-row {
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.routine-item-main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.routine-order {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background-color: var(--bg-elevated);
+    color: var(--text-sub);
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.routine-item-info,
+.plan-item-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.routine-item-info strong,
+.plan-item-info strong {
+    font-size: 13px;
+    color: var(--text-main);
+    word-break: keep-all;
+}
+
+.routine-item-info span,
+.plan-item-info span {
+    font-size: 11px;
+    color: var(--text-sub);
+}
+
+.routine-item-actions,
+.plan-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.routine-opt-btn {
+    padding: 5px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-surface);
+    color: var(--text-main);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.routine-opt-btn.active {
+    border-color: var(--accent);
+    background-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.routine-inline-opts {
+    margin-top: 2px;
+}
+
+.routine-add-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 190px;
+    overflow-y: auto;
+    padding: 8px;
+    border-radius: 12px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+}
+
+.routine-add-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: none;
+    background-color: var(--bg-surface);
+    color: var(--text-main);
+    font-size: 13px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.routine-add-option strong {
+    font-size: 12px;
+    color: var(--accent);
+    flex-shrink: 0;
+}
+
+/* ===== 홈 진행 중인 루틴 체크리스트 & 빠른 시작 ===== */
+.plan-kicker {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 3px;
+}
+
+.plan-progress-badge {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-sub);
+    margin-left: 4px;
+}
+
+.plan-check-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+}
+
+.plan-check-item.done {
+    opacity: 0.65;
+}
+
+.plan-record-btn {
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: none;
+    background-color: var(--accent);
+    color: var(--accent-text);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.plan-record-btn.done {
+    background-color: var(--bg-elevated);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+}
+
+.quick-starter-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.quick-starter-chip {
+    padding: 7px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-elevated);
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+@media (max-width: 340px) {
+    .routine-selector-grid {
+        grid-template-columns: 1fr;
+    }
+}

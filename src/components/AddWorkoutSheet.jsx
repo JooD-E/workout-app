@@ -1,18 +1,72 @@
 import { useState, useEffect } from "react";
 import { WORKOUT_PARTS, RECOMMEND_EXERCISES } from "../data/recommendData";
+import { GOAL_PRESETS, DEFAULT_GOAL_PROFILE } from "../data/goalGuides";
 import {
     getDefaultVariantOptions,
     resolveExerciseVariant
 } from "../data/exerciseVariants";
 
-function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targetDate }) {
+function buildDefaultSetRows(preset) {
+    const count = preset?.defaultSets || 4;
+    const defaultReps = String(preset?.defaultReps || 10);
+    return Array.from({ length: count }, (_, idx) => ({
+        weight: "",
+        reps: idx === 0 ? defaultReps : ""
+    }));
+}
+
+function findLatestRecordByName(exerciseName, records = []) {
+    if (!exerciseName || !Array.isArray(records) || records.length === 0) {
+        return null;
+    }
+    const target = exerciseName.trim().toLowerCase();
+    return (
+        records.find((r) => r.name?.trim().toLowerCase() === target) || null
+    );
+}
+
+function buildRowsFromRecord(record, forceBodyweight = false) {
+    if (Array.isArray(record.setDetails) && record.setDetails.length > 0) {
+        return record.setDetails.map((s) => ({
+            weight:
+                forceBodyweight || Number(s.weight || 0) <= 0
+                    ? ""
+                    : String(s.weight),
+            reps: String(s.reps || "")
+        }));
+    }
+    const savedWeight = Number(record.weight || 0);
+    const savedSets = Math.max(1, Number(record.sets || 1));
+    return Array.from({ length: savedSets }, () => ({
+        weight: forceBodyweight || savedWeight <= 0 ? "" : String(savedWeight),
+        reps: String(record.reps || "")
+    }));
+}
+
+function AddWorkoutSheet({
+    isOpen,
+    onClose,
+    onSave,
+    prefill,
+    editingRecord,
+    targetDate,
+    records = [],
+    goalProfile
+}) {
+    const activeProfile = goalProfile || DEFAULT_GOAL_PROFILE;
+    const currentPreset =
+        GOAL_PRESETS[activeProfile.goalType] || GOAL_PRESETS.leanmass;
+
     const [part, setPart] = useState("chest");
     const [baseName, setBaseName] = useState("");
     const [customName, setCustomName] = useState("");
     const [isCustomName, setIsCustomName] = useState(false);
     const [variantOptions, setVariantOptions] = useState({});
     const [isBodyweight, setIsBodyweight] = useState(false);
-    const [setRows, setSetRows] = useState([{ weight: "", reps: "" }]);
+    const [setRows, setSetRows] = useState(() =>
+        buildDefaultSetRows(currentPreset)
+    );
+    const [loadedHistoryDate, setLoadedHistoryDate] = useState(null);
     const [isSaving, setIsSaving] = useState(false);
 
     const partExercises = RECOMMEND_EXERCISES[part] || [];
@@ -22,6 +76,18 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
     const resolvedExercise = selectedExercise
         ? resolveExerciseVariant(selectedExercise, variantOptions)
         : null;
+
+    const applySmartSetRows = (exerciseName, isBw) => {
+        const latest = findLatestRecordByName(exerciseName, records);
+        if (latest) {
+            const latestRows = buildRowsFromRecord(latest, isBw);
+            setSetRows(latestRows);
+            setLoadedHistoryDate(latest.date || "최근");
+        } else {
+            setSetRows(buildDefaultSetRows(currentPreset));
+            setLoadedHistoryDate(null);
+        }
+    };
 
     useEffect(() => {
         if (!isOpen) return;
@@ -38,7 +104,8 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
                 setBaseName(matchedEx.name);
                 setCustomName("");
                 setVariantOptions(
-                    editingRecord.variantOptions || getDefaultVariantOptions(matchedEx)
+                    editingRecord.variantOptions ||
+                        getDefaultVariantOptions(matchedEx)
                 );
             } else {
                 setIsCustomName(true);
@@ -47,28 +114,16 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
                 setVariantOptions({});
             }
 
-            if (Array.isArray(editingRecord.setDetails) && editingRecord.setDetails.length > 0) {
-                const allBodyweight = editingRecord.setDetails.every(
-                    (s) => Number(s.weight || 0) <= 0
-                );
-                setIsBodyweight(allBodyweight);
-                setSetRows(
-                    editingRecord.setDetails.map((s) => ({
-                        weight: Number(s.weight || 0) > 0 ? String(s.weight) : "",
-                        reps: String(s.reps || "")
-                    }))
-                );
-            } else {
-                const savedWeight = Number(editingRecord.weight || 0);
-                const savedSets = Math.max(1, Number(editingRecord.sets || 1));
-                setIsBodyweight(savedWeight <= 0);
-                setSetRows(
-                    Array.from({ length: savedSets }, () => ({
-                        weight: savedWeight > 0 ? String(savedWeight) : "",
-                        reps: String(editingRecord.reps || "")
-                    }))
-                );
-            }
+            const hasDetails =
+                Array.isArray(editingRecord.setDetails) &&
+                editingRecord.setDetails.length > 0;
+            const allBodyweight = hasDetails
+                ? editingRecord.setDetails.every((s) => Number(s.weight || 0) <= 0)
+                : Number(editingRecord.weight || 0) <= 0;
+
+            setIsBodyweight(allBodyweight);
+            setSetRows(buildRowsFromRecord(editingRecord, allBodyweight));
+            setLoadedHistoryDate(null);
         } else if (prefill) {
             const targetPart = prefill.part || "chest";
             const list = RECOMMEND_EXERCISES[targetPart] || [];
@@ -77,21 +132,25 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
 
             setPart(targetPart);
             if (matchedEx) {
-                const opts = prefill.variantOptions || getDefaultVariantOptions(matchedEx);
+                const opts =
+                    prefill.variantOptions || getDefaultVariantOptions(matchedEx);
                 const resolved = resolveExerciseVariant(matchedEx, opts);
+                const bw = Boolean(resolved.isBodyweight);
                 setIsCustomName(false);
                 setBaseName(matchedEx.name);
                 setCustomName("");
                 setVariantOptions(opts);
-                setIsBodyweight(Boolean(resolved.isBodyweight));
+                setIsBodyweight(bw);
+                applySmartSetRows(resolved.name, bw);
             } else {
+                const bw = Boolean(prefill.isBodyweight);
                 setIsCustomName(Boolean(prefill.name));
                 setBaseName("");
                 setCustomName(prefill.name || "");
                 setVariantOptions({});
-                setIsBodyweight(Boolean(prefill.isBodyweight));
+                setIsBodyweight(bw);
+                applySmartSetRows(prefill.name, bw);
             }
-            setSetRows([{ weight: "", reps: "" }]);
         } else {
             setPart("chest");
             setBaseName("");
@@ -99,7 +158,8 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
             setIsCustomName(false);
             setVariantOptions({});
             setIsBodyweight(false);
-            setSetRows([{ weight: "", reps: "" }]);
+            setSetRows(buildDefaultSetRows(currentPreset));
+            setLoadedHistoryDate(null);
         }
     }, [isOpen, prefill, editingRecord]);
 
@@ -126,17 +186,23 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
         if (!isCustomName) {
             setBaseName("");
             setVariantOptions({});
+            setLoadedHistoryDate(null);
         }
     };
 
     const handleSelectPresetExercise = (exercise) => {
         const defaults = getDefaultVariantOptions(exercise);
         const resolved = resolveExerciseVariant(exercise, defaults);
+        const bw = Boolean(resolved.isBodyweight);
+
         setIsCustomName(false);
         setBaseName(exercise.name);
         setVariantOptions(defaults);
-        setIsBodyweight(Boolean(resolved.isBodyweight));
-        if (resolved.isBodyweight) {
+        setIsBodyweight(bw);
+
+        if (!editingRecord) {
+            applySmartSetRows(resolved.name, bw);
+        } else if (bw) {
             setSetRows((prev) => prev.map((row) => ({ ...row, weight: "" })));
         }
     };
@@ -148,14 +214,36 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
         };
         setVariantOptions(nextOptions);
 
-        // 선택한 옵션이 맨몸/중량 속성을 바꿀 때만 자동 동기화
         if (selectedExercise) {
-            const group = selectedExercise.optionGroups?.find((g) => g.id === groupId);
+            const nextResolved = resolveExerciseVariant(
+                selectedExercise,
+                nextOptions
+            );
+            const group = selectedExercise.optionGroups?.find(
+                (g) => g.id === groupId
+            );
             const chosenOpt = group?.options?.find((o) => o.id === optionId);
+            const nextBw =
+                chosenOpt && typeof chosenOpt.isBodyweight === "boolean"
+                    ? chosenOpt.isBodyweight
+                    : isBodyweight;
+
             if (chosenOpt && typeof chosenOpt.isBodyweight === "boolean") {
-                setIsBodyweight(chosenOpt.isBodyweight);
-                if (chosenOpt.isBodyweight) {
-                    setSetRows((prev) => prev.map((row) => ({ ...row, weight: "" })));
+                setIsBodyweight(nextBw);
+            }
+
+            if (!editingRecord) {
+                const latest = findLatestRecordByName(nextResolved.name, records);
+                if (latest) {
+                    setSetRows(buildRowsFromRecord(latest, nextBw));
+                    setLoadedHistoryDate(latest.date || "최근");
+                } else if (loadedHistoryDate) {
+                    setSetRows(buildDefaultSetRows(currentPreset));
+                    setLoadedHistoryDate(null);
+                } else if (nextBw) {
+                    setSetRows((prev) =>
+                        prev.map((row) => ({ ...row, weight: "" }))
+                    );
                 }
             }
         }
@@ -166,6 +254,7 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
         setBaseName("");
         setCustomName("");
         setVariantOptions({});
+        setLoadedHistoryDate(null);
     };
 
     const handleToggleBodyweight = () => {
@@ -178,9 +267,16 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
         });
     };
 
+    const handleResetToDefault = () => {
+        setSetRows(buildDefaultSetRows(currentPreset));
+        setLoadedHistoryDate(null);
+    };
+
     const handleChangeSetRow = (index, field, value) => {
         setSetRows((prev) =>
-            prev.map((row, idx) => (idx === index ? { ...row, [field]: value } : row))
+            prev.map((row, idx) =>
+                idx === index ? { ...row, [field]: value } : row
+            )
         );
     };
 
@@ -210,7 +306,11 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
 
         const resolvedSets = setRows.map((row) => {
             const hasWeight = !isBodyweight && row.weight !== "";
-            const w = isBodyweight ? 0 : hasWeight ? Number(row.weight) : lastWeight;
+            const w = isBodyweight
+                ? 0
+                : hasWeight
+                  ? Number(row.weight)
+                  : lastWeight;
             if (hasWeight) lastWeight = w;
 
             const hasReps = row.reps !== "";
@@ -228,8 +328,10 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
         const bestSet = resolvedSets.reduce((best, cur) => {
             if (cur.weight > 0 && best.weight <= 0) return cur;
             if (cur.weight <= 0 && best.weight > 0) return best;
-            const bestScore = best.weight > 0 ? best.weight * (1 + best.reps / 30) : best.reps;
-            const curScore = cur.weight > 0 ? cur.weight * (1 + cur.reps / 30) : cur.reps;
+            const bestScore =
+                best.weight > 0 ? best.weight * (1 + best.reps / 30) : best.reps;
+            const curScore =
+                cur.weight > 0 ? cur.weight * (1 + cur.reps / 30) : cur.reps;
             return curScore > bestScore ? cur : best;
         }, resolvedSets[0]);
 
@@ -242,7 +344,9 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
                 !isCustomName && selectedExercise?.optionGroups?.length
                     ? variantOptions
                     : null,
-            customEmgRatio: !isCustomName ? resolvedExercise?.emgRatio || null : null,
+            customEmgRatio: !isCustomName
+                ? resolvedExercise?.emgRatio || null
+                : null,
             weight: bestSet.weight,
             reps: bestSet.reps,
             sets: resolvedSets.length,
@@ -328,9 +432,13 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
                                             key={ex.name}
                                             type="button"
                                             className={`exercise-option-btn ${isSelected ? "selected" : ""}`}
-                                            onClick={() => handleSelectPresetExercise(ex)}
+                                            onClick={() =>
+                                                handleSelectPresetExercise(ex)
+                                            }
                                         >
-                                            <span className="exercise-option-name">{ex.name}</span>
+                                            <span className="exercise-option-name">
+                                                {ex.name}
+                                            </span>
                                             <span className="exercise-option-sub">
                                                 {ex.subTarget}
                                             </span>
@@ -348,19 +456,25 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
                             </div>
                             {selectedExercise.optionGroups.map((group) => (
                                 <div key={group.id} className="variant-row">
-                                    <span className="variant-label">{group.label}</span>
+                                    <span className="variant-label">
+                                        {group.label}
+                                    </span>
                                     <div className="variant-chip-list">
                                         {group.options.map((opt) => (
                                             <button
                                                 key={opt.id}
                                                 type="button"
                                                 className={`variant-chip ${
-                                                    variantOptions[group.id] === opt.id
+                                                    variantOptions[group.id] ===
+                                                    opt.id
                                                         ? "active"
                                                         : ""
                                                 }`}
                                                 onClick={() =>
-                                                    handleChangeVariantOption(group.id, opt.id)
+                                                    handleChangeVariantOption(
+                                                        group.id,
+                                                        opt.id
+                                                    )
                                                 }
                                             >
                                                 {opt.label}
@@ -385,6 +499,21 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
                         </button>
                     </div>
 
+                    {loadedHistoryDate && (
+                        <div className="history-prefill-bar">
+                            <span>
+                                최근 기록({loadedHistoryDate}) 자동 불러옴
+                            </span>
+                            <button
+                                type="button"
+                                className="history-reset-btn"
+                                onClick={handleResetToDefault}
+                            >
+                                기본값 초기화
+                            </button>
+                        </div>
+                    )}
+
                     <div className="set-editor-box">
                         <div className="set-editor-head">
                             <span>세트</span>
@@ -396,7 +525,9 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
                         <div className="set-rows-list">
                             {setRows.map((row, idx) => (
                                 <div key={idx} className="set-row">
-                                    <span className="set-index-badge">{idx + 1}세트</span>
+                                    <span className="set-index-badge">
+                                        {idx + 1}세트
+                                    </span>
                                     <input
                                         type="number"
                                         step="0.5"
@@ -411,16 +542,27 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
                                         value={isBodyweight ? "" : row.weight}
                                         disabled={isBodyweight}
                                         onChange={(e) =>
-                                            handleChangeSetRow(idx, "weight", e.target.value)
+                                            handleChangeSetRow(
+                                                idx,
+                                                "weight",
+                                                e.target.value
+                                            )
                                         }
                                     />
                                     <input
                                         type="number"
                                         min="1"
-                                        placeholder={rowHints[idx].reps || "12"}
+                                        placeholder={
+                                            rowHints[idx].reps ||
+                                            String(currentPreset.defaultReps)
+                                        }
                                         value={row.reps}
                                         onChange={(e) =>
-                                            handleChangeSetRow(idx, "reps", e.target.value)
+                                            handleChangeSetRow(
+                                                idx,
+                                                "reps",
+                                                e.target.value
+                                            )
                                         }
                                     />
                                     <button
@@ -445,8 +587,16 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
                         </button>
                     </div>
 
-                    <button type="submit" className="submit-btn" disabled={isSaving}>
-                        {isSaving ? "저장 중..." : editingRecord ? "수정 완료" : "기록 저장하기"}
+                    <button
+                        type="submit"
+                        className="submit-btn"
+                        disabled={isSaving}
+                    >
+                        {isSaving
+                            ? "저장 중..."
+                            : editingRecord
+                              ? "수정 완료"
+                              : "기록 저장하기"}
                     </button>
                 </form>
             </div>
