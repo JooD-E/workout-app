@@ -145,11 +145,61 @@ export function getPartLabel(partId) {
 }
 
 export function formatWorkoutDetail(item) {
+    const details = Array.isArray(item.setDetails) ? item.setDetails : [];
+
+    if (details.length > 0) {
+        const first = details[0];
+        const allSame = details.every(
+            (s) =>
+                Number(s.weight || 0) === Number(first.weight || 0) &&
+                Number(s.reps || 0) === Number(first.reps || 0)
+        );
+
+        if (allSame) {
+            const w = Number(first.weight || 0);
+            return w > 0
+                ? `${w}kg x ${first.reps}회 x ${details.length}세트`
+                : `맨몸 x ${first.reps}회 x ${details.length}세트`;
+        }
+
+        const allSameWeight = details.every(
+            (s) => Number(s.weight || 0) === Number(first.weight || 0)
+        );
+
+        if (allSameWeight) {
+            const w = Number(first.weight || 0);
+            const label = w > 0 ? `${w}kg` : "맨몸";
+            const repsText = details.map((s) => s.reps).join("/");
+            return `${label} · ${repsText}회 (${details.length}세트)`;
+        }
+
+        const grouped = [];
+        details.forEach((s) => {
+            const w = Number(s.weight || 0);
+            const r = Number(s.reps || 0);
+            const last = grouped[grouped.length - 1];
+            if (last && last.weight === w && last.reps === r) {
+                last.count += 1;
+            } else {
+                grouped.push({ weight: w, reps: r, count: 1 });
+            }
+        });
+
+        const summary = grouped
+            .map((g) => {
+                const base = g.weight > 0 ? `${g.weight}kg×${g.reps}` : `맨몸×${g.reps}`;
+                return g.count > 1 ? `${base}(${g.count})` : base;
+            })
+            .join(" · ");
+
+        return `${summary} (총 ${details.length}세트)`;
+    }
+
     const weight = Number(item.weight || 0);
     if (weight > 0) {
-        return `${weight}kg × ${item.reps}회 × ${item.sets}세트`;
+        return `${weight}kg x ${item.reps}회 x ${item.sets}세트`;
     }
-    return `맨몸 × ${item.reps}회 × ${item.sets}세트`;
+    return `맨몸 x ${item.reps}회 x ${item.sets}세트`;
 }
 
 // 추천 탭 미리보기용: emgRatio(0~1)를 0~10 점수로 변환
@@ -191,6 +241,9 @@ export function getPreferredViewForExercise(exercise) {
 
 // 기록 1개에서 해당 운동의 EMG 활성화 비율 객체 가져오기
 export function getEmgRatioForRecord(record) {
+    if (record?.customEmgRatio && Object.keys(record.customEmgRatio).length > 0) {
+        return record.customEmgRatio;
+    }
     const allExercises = Object.values(RECOMMEND_EXERCISES).flat();
     const matched = allExercises.find(
         (ex) => ex.name.trim() === (record.name || "").trim()

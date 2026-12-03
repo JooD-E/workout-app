@@ -10,45 +10,71 @@ import {
     getSortedMuscleBreakdown,
     getPreferredViewForExercise
 } from "../data/recommendData";
+import {
+    getDefaultVariantOptions,
+    resolveExerciseVariant
+} from "../data/exerciseVariants";
 
 function RecommendTab({ onQuickRecord }) {
     const [view, setView] = useState("front");
     const [selectedPart, setSelectedPart] = useState(null);
     const [selectedFilter, setSelectedFilter] = useState("all");
-    const [previewExercise, setPreviewExercise] = useState(null);
+    const [previewBaseExercise, setPreviewBaseExercise] = useState(null);
+    const [previewOptions, setPreviewOptions] = useState({});
 
     const allPartExercises = selectedPart
         ? RECOMMEND_EXERCISES[selectedPart] || []
         : [];
+
     const filteredExercises = allPartExercises.filter((ex) => {
         if (selectedFilter === "all") return true;
         if (selectedFilter === "popular") return Boolean(ex.isPopular);
+        if (Array.isArray(ex.supportedEquipments)) {
+            return ex.supportedEquipments.includes(selectedFilter);
+        }
         return ex.equipment === selectedFilter;
     });
 
-    const previewBreakdown = previewExercise
-        ? getSortedMuscleBreakdown(previewExercise)
+    const resolvedPreview = previewBaseExercise
+        ? resolveExerciseVariant(previewBaseExercise, previewOptions)
+        : null;
+
+    const previewBreakdown = resolvedPreview
+        ? getSortedMuscleBreakdown(resolvedPreview)
         : [];
 
     const handleChipClick = (part) => {
         setSelectedPart(part.id);
         setSelectedFilter("all");
-        setPreviewExercise(null);
+        setPreviewBaseExercise(null);
+        setPreviewOptions({});
         setView(part.defaultView || "front");
     };
 
     const handleSelectMusclePart = (partId) => {
         setSelectedPart(partId);
         setSelectedFilter("all");
-        setPreviewExercise(null);
+        setPreviewBaseExercise(null);
+        setPreviewOptions({});
     };
 
     const handlePreviewExercise = (exercise) => {
-        setPreviewExercise(exercise);
-        const preferredView = getPreferredViewForExercise(exercise);
+        const defaults = getDefaultVariantOptions(exercise);
+        setPreviewBaseExercise(exercise);
+        setPreviewOptions(defaults);
+
+        const resolved = resolveExerciseVariant(exercise, defaults);
+        const preferredView = getPreferredViewForExercise(resolved);
         if (preferredView) {
             setView(preferredView);
         }
+    };
+
+    const handleChangePreviewOption = (groupId, optionId) => {
+        setPreviewOptions((prev) => ({
+            ...prev,
+            [groupId]: optionId
+        }));
     };
 
     return (
@@ -61,9 +87,9 @@ function RecommendTab({ onQuickRecord }) {
             <section className="muscle-stage-card">
                 <div className="stage-top-bar">
                     <span className="selected-part-pill">
-                        {previewExercise ? (
+                        {resolvedPreview ? (
                             <>
-                                미리보기: <strong>{previewExercise.name}</strong>
+                                미리보기: <strong>{resolvedPreview.name}</strong>
                             </>
                         ) : selectedPart ? (
                             <>
@@ -92,7 +118,7 @@ function RecommendTab({ onQuickRecord }) {
                     </div>
                 </div>
 
-                {previewExercise && (
+                {resolvedPreview && (
                     <div className="muscle-legend">
                         <span className="legend-item">
                             <span className="legend-dot lv1" /> 보조 (15~39%)
@@ -108,31 +134,61 @@ function RecommendTab({ onQuickRecord }) {
 
                 <MuscleMap
                     view={view}
-                    selectedPart={previewExercise ? null : selectedPart}
+                    selectedPart={resolvedPreview ? null : selectedPart}
                     muscleIntensities={
-                        previewExercise
-                            ? getPreviewMuscleIntensities(previewExercise)
+                        resolvedPreview
+                            ? getPreviewMuscleIntensities(resolvedPreview)
                             : {}
                     }
                     onSelectPart={handleSelectMusclePart}
                 />
 
-                {previewExercise ? (
-                    <div className="muscle-ratio-panel">
-                        {previewBreakdown.map((item) => (
-                            <span
-                                key={item.key}
-                                className={`ratio-pill lv${item.level}`}
-                            >
-                                <span className={`legend-dot lv${item.level}`} />
-                                {item.label} <strong>{item.pct}%</strong>
-                            </span>
-                        ))}
-                    </div>
+                {resolvedPreview ? (
+                    <>
+                        {previewBaseExercise?.optionGroups?.length > 0 && (
+                            <div className="variant-panel">
+                                {previewBaseExercise.optionGroups.map((group) => (
+                                    <div key={group.id} className="variant-row">
+                                        <span className="variant-label">{group.label}</span>
+                                        <div className="variant-chip-list">
+                                            {group.options.map((opt) => (
+                                                <button
+                                                    key={opt.id}
+                                                    type="button"
+                                                    className={`variant-chip ${
+                                                        previewOptions[group.id] === opt.id
+                                                            ? "active"
+                                                            : ""
+                                                    }`}
+                                                    onClick={() =>
+                                                        handleChangePreviewOption(group.id, opt.id)
+                                                    }
+                                                >
+                                                    {opt.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        <div className="muscle-ratio-panel">
+                            {previewBreakdown.map((item) => (
+                                <span
+                                    key={item.key}
+                                    className={`ratio-pill lv${item.level}`}
+                                >
+                                    <span className={`legend-dot lv${item.level}`} />
+                                    {item.label} <strong>{item.pct}%</strong>
+                                </span>
+                            ))}
+                        </div>
+                    </>
                 ) : (
                     <p className="stage-guide">
                         {selectedPart
-                            ? "아래 추천 운동을 누르면 주동근과 협력근의 활성화 비율(%)을 색으로 확인할 수 있습니다."
+                            ? "아래 추천 운동을 누르면 각도·그립별 주동근/협력근 활성화 비율(%)을 실시간 확인할 수 있습니다."
                             : "인체도의 근육이나 아래 부위 버튼을 눌러 추천 운동을 확인하세요."}
                     </p>
                 )}
@@ -190,52 +246,78 @@ function RecommendTab({ onQuickRecord }) {
                             </div>
                         ) : (
                             <ul className="recommend-list">
-                                {filteredExercises.map((exercise) => (
-                                    <li
-                                        key={exercise.name}
-                                        className={`recommend-card ${
-                                            previewExercise?.name === exercise.name
-                                                ? "previewing"
-                                                : ""
-                                        }`}
-                                        onClick={() => handlePreviewExercise(exercise)}
-                                    >
-                                        <div className="recommend-card-top">
-                                            <div className="recommend-title-wrap">
-                                                <strong>{exercise.name}</strong>
-                                                <div className="recommend-tags">
-                                                    <span className="sub-target-tag">
-                                                        {exercise.subTarget}
-                                                    </span>
-                                                    {exercise.equipment && (
-                                                        <span className="bw-tag">
-                                                            {EQUIPMENT_LABELS[exercise.equipment] ||
-                                                                exercise.equipment}
+                                {filteredExercises.map((exercise) => {
+                                    const isPreviewing =
+                                        previewBaseExercise?.name === exercise.name;
+                                    const displayEx = isPreviewing
+                                        ? resolvedPreview
+                                        : exercise;
+                                    const hasOptions =
+                                        Array.isArray(exercise.optionGroups) &&
+                                        exercise.optionGroups.length > 0;
+
+                                    return (
+                                        <li
+                                            key={exercise.name}
+                                            className={`recommend-card ${
+                                                isPreviewing ? "previewing" : ""
+                                            }`}
+                                            onClick={() => handlePreviewExercise(exercise)}
+                                        >
+                                            <div className="recommend-card-top">
+                                                <div className="recommend-title-wrap">
+                                                    <strong>{displayEx.name}</strong>
+                                                    <div className="recommend-tags">
+                                                        <span className="sub-target-tag">
+                                                            {displayEx.subTarget}
                                                         </span>
-                                                    )}
-                                                    {exercise.isPopular && (
-                                                        <span className="popular-tag">인기</span>
-                                                    )}
+                                                        {displayEx.equipment && (
+                                                            <span className="bw-tag">
+                                                                {EQUIPMENT_LABELS[
+                                                                    displayEx.equipment
+                                                                ] || displayEx.equipment}
+                                                            </span>
+                                                        )}
+                                                        {hasOptions && (
+                                                            <span className="option-badge">
+                                                                옵션 선택
+                                                            </span>
+                                                        )}
+                                                        {exercise.isPopular && (
+                                                            <span className="popular-tag">
+                                                                인기
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </div>
+                                                <button
+                                                    type="button"
+                                                    className="quick-record-btn"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        const opts = isPreviewing
+                                                            ? previewOptions
+                                                            : getDefaultVariantOptions(exercise);
+                                                        const resolved = resolveExerciseVariant(
+                                                            exercise,
+                                                            opts
+                                                        );
+                                                        onQuickRecord({
+                                                            part: selectedPart,
+                                                            baseName: exercise.name,
+                                                            name: resolved.name,
+                                                            variantOptions: opts,
+                                                            isBodyweight: resolved.isBodyweight
+                                                        });
+                                                    }}
+                                                >
+                                                    바로 기록
+                                                </button>
                                             </div>
-                                            <button
-                                                type="button"
-                                                className="quick-record-btn"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    onQuickRecord({
-                                                        part: selectedPart,
-                                                        name: exercise.name,
-                                                        isBodyweight: exercise.isBodyweight
-                                                    });
-                                                }}
-                                            >
-                                                바로 기록
-                                            </button>
-                                        </div>
-                                        <p className="recommend-tip">{exercise.tip}</p>
-                                    </li>
-                                ))}
+                                            <p className="recommend-tip">{displayEx.tip}</p>
+                                        </li>
+                                    );
+                                })}
                             </ul>
                         )}
                     </>

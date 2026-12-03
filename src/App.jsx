@@ -42,7 +42,31 @@ function App() {
     const [isGoalModalOpen, setIsGoalModalOpen] = useState(false);
     const [targetDate, setTargetDate] = useState(null);
 
-    const today = new Date().toLocaleDateString("sv-SE");
+    const getTodayString = () => new Date().toLocaleDateString("sv-SE");
+    const [today, setToday] = useState(getTodayString);
+
+    useEffect(() => {
+        const syncToday = () => {
+            const current = getTodayString();
+            setToday((prev) => (prev === current ? prev : current));
+        };
+
+        const timer = setInterval(syncToday, 30000);
+        const handleVisibility = () => {
+            if (document.visibilityState === "visible") {
+                syncToday();
+            }
+        };
+
+        document.addEventListener("visibilitychange", handleVisibility);
+        window.addEventListener("focus", syncToday);
+
+        return () => {
+            clearInterval(timer);
+            document.removeEventListener("visibilitychange", handleVisibility);
+            window.removeEventListener("focus", syncToday);
+        };
+    }, []);
 
     const fetchRecords = async () => {
         if (!user) return;

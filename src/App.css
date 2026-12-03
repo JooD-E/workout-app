@@ -844,6 +844,107 @@ input {
     border-color: var(--text-sub);
 }
 
+/* ===== 세트별 무게·횟수 입력 (피라미드 대응) ===== */
+.set-editor-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 14px;
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-color);
+}
+
+.set-editor-head,
+.set-row {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr) minmax(0, 1fr) 30px;
+    align-items: center;
+    gap: 8px;
+}
+
+.set-editor-head {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+    padding: 0 2px;
+}
+
+.set-rows-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.set-index-badge {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-sub);
+    white-space: nowrap;
+}
+
+.set-row input {
+    width: 100%;
+    min-width: 0;
+    padding: 9px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-app);
+    color: var(--text-main);
+    font-size: 14px;
+    font-weight: 600;
+    box-sizing: border-box;
+}
+
+.set-row input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.remove-set-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: transparent;
+    color: var(--text-sub);
+    font-size: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.remove-set-btn:hover:not(:disabled) {
+    color: var(--text-main);
+    border-color: var(--text-sub);
+}
+
+.remove-set-btn:disabled {
+    opacity: 0.25;
+    cursor: not-allowed;
+}
+
+.add-set-btn {
+    width: 100%;
+    padding: 9px;
+    border-radius: 10px;
+    border: 1px dashed var(--border-color);
+    background-color: transparent;
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.add-set-btn:hover {
+    border-color: var(--accent);
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
 /* =========================================================
    커스텀 삭제 확인 모달 (ConfirmModal)
    ========================================================= */
@@ -1972,4 +2073,92 @@ input {
 
 .week-day-chip.done {
     color: var(--text-main);
+}
+/* ===== 운동 세부 옵션 (각도 · 기구 · 그립) ===== */
+.variant-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    margin-bottom: 12px;
+    border-radius: 14px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+}
+
+.variant-panel.compact {
+    margin-bottom: 0;
+    background-color: var(--bg-elevated);
+}
+
+.variant-preview-title {
+    font-size: 12px;
+    color: var(--text-sub);
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.variant-preview-title strong {
+    color: var(--text-main);
+}
+
+.variant-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.variant-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-sub);
+    min-width: 38px;
+    padding-top: 6px;
+    flex-shrink: 0;
+}
+
+.variant-chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+}
+
+.variant-chip {
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-surface);
+    color: var(--text-sub);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    word-break: keep-all;
+    transition: all 0.15s ease;
+}
+
+.variant-chip.active {
+    border-color: var(--accent);
+    background-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.option-badge {
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: var(--text-main);
+}
+
+@media (max-width: 360px) {
+    .variant-row {
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .variant-label {
+        padding-top: 0;
+    }
 }

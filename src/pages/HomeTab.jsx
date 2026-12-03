@@ -154,18 +154,18 @@ function HomeTab({
 
             <section className="record-section">
                 <div className="section-title-row">
-                    <h2>운동 목록</h2>
-                    <span className="count-badge">{records.length}개</span>
+                    <h2>오늘 운동 목록</h2>
+                    <span className="count-badge">{todayRecords.length}개</span>
                 </div>
 
-                {records.length === 0 ? (
+                {todayRecords.length === 0 ? (
                     <div className="empty-box">
-                        <p>아직 기록된 운동이 없습니다.</p>
+                        <p>오늘 기록된 운동이 없습니다.</p>
                         <span>오른쪽 아래 + 버튼을 눌러 시작해 보세요.</span>
                     </div>
                 ) : (
                     <ul className="record-list">
-                        {records.map((item) => (
+                        {todayRecords.map((item) => (
                             <li key={item.id} className="record-item">
                                 <div className="record-info">
                                     <div className="record-meta">

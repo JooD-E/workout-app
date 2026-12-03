@@ -1,107 +1,252 @@
 import { useState, useEffect } from "react";
 import { WORKOUT_PARTS, RECOMMEND_EXERCISES } from "../data/recommendData";
+import {
+    getDefaultVariantOptions,
+    resolveExerciseVariant
+} from "../data/exerciseVariants";
 
 function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targetDate }) {
     const [part, setPart] = useState("chest");
-    const [name, setName] = useState("");
+    const [baseName, setBaseName] = useState("");
+    const [customName, setCustomName] = useState("");
     const [isCustomName, setIsCustomName] = useState(false);
-    const [weight, setWeight] = useState("");
+    const [variantOptions, setVariantOptions] = useState({});
     const [isBodyweight, setIsBodyweight] = useState(false);
-    const [reps, setReps] = useState("");
-    const [sets, setSets] = useState("");
+    const [setRows, setSetRows] = useState([{ weight: "", reps: "" }]);
     const [isSaving, setIsSaving] = useState(false);
 
     const partExercises = RECOMMEND_EXERCISES[part] || [];
+    const selectedExercise = !isCustomName
+        ? partExercises.find((ex) => ex.name === baseName) || null
+        : null;
+    const resolvedExercise = selectedExercise
+        ? resolveExerciseVariant(selectedExercise, variantOptions)
+        : null;
 
     useEffect(() => {
         if (!isOpen) return;
 
         if (editingRecord) {
             const targetPart = editingRecord.part || "chest";
-            const targetName = editingRecord.name || "";
             const list = RECOMMEND_EXERCISES[targetPart] || [];
-            const existsInList = list.some((ex) => ex.name === targetName);
-            const savedWeight = Number(editingRecord.weight || 0);
+            const lookupBase = editingRecord.baseName || editingRecord.name || "";
+            const matchedEx = list.find((ex) => ex.name === lookupBase);
 
             setPart(targetPart);
-            setName(targetName);
-            setIsCustomName(Boolean(targetName) && !existsInList);
-            setIsBodyweight(savedWeight <= 0);
-            setWeight(savedWeight > 0 ? String(savedWeight) : "");
-            setReps(String(editingRecord.reps || ""));
-            setSets(String(editingRecord.sets || ""));
+            if (matchedEx) {
+                setIsCustomName(false);
+                setBaseName(matchedEx.name);
+                setCustomName("");
+                setVariantOptions(
+                    editingRecord.variantOptions || getDefaultVariantOptions(matchedEx)
+                );
+            } else {
+                setIsCustomName(true);
+                setBaseName("");
+                setCustomName(editingRecord.name || "");
+                setVariantOptions({});
+            }
+
+            if (Array.isArray(editingRecord.setDetails) && editingRecord.setDetails.length > 0) {
+                const allBodyweight = editingRecord.setDetails.every(
+                    (s) => Number(s.weight || 0) <= 0
+                );
+                setIsBodyweight(allBodyweight);
+                setSetRows(
+                    editingRecord.setDetails.map((s) => ({
+                        weight: Number(s.weight || 0) > 0 ? String(s.weight) : "",
+                        reps: String(s.reps || "")
+                    }))
+                );
+            } else {
+                const savedWeight = Number(editingRecord.weight || 0);
+                const savedSets = Math.max(1, Number(editingRecord.sets || 1));
+                setIsBodyweight(savedWeight <= 0);
+                setSetRows(
+                    Array.from({ length: savedSets }, () => ({
+                        weight: savedWeight > 0 ? String(savedWeight) : "",
+                        reps: String(editingRecord.reps || "")
+                    }))
+                );
+            }
         } else if (prefill) {
             const targetPart = prefill.part || "chest";
-            const targetName = prefill.name || "";
             const list = RECOMMEND_EXERCISES[targetPart] || [];
-            const existsInList = list.some((ex) => ex.name === targetName);
+            const lookupBase = prefill.baseName || prefill.name || "";
+            const matchedEx = list.find((ex) => ex.name === lookupBase);
 
             setPart(targetPart);
-            setName(targetName);
-            setIsCustomName(Boolean(targetName) && !existsInList);
-            setIsBodyweight(Boolean(prefill.isBodyweight));
-            setWeight("");
-            setReps("");
-            setSets("");
+            if (matchedEx) {
+                const opts = prefill.variantOptions || getDefaultVariantOptions(matchedEx);
+                const resolved = resolveExerciseVariant(matchedEx, opts);
+                setIsCustomName(false);
+                setBaseName(matchedEx.name);
+                setCustomName("");
+                setVariantOptions(opts);
+                setIsBodyweight(Boolean(resolved.isBodyweight));
+            } else {
+                setIsCustomName(Boolean(prefill.name));
+                setBaseName("");
+                setCustomName(prefill.name || "");
+                setVariantOptions({});
+                setIsBodyweight(Boolean(prefill.isBodyweight));
+            }
+            setSetRows([{ weight: "", reps: "" }]);
         } else {
             setPart("chest");
-            setName("");
+            setBaseName("");
+            setCustomName("");
             setIsCustomName(false);
+            setVariantOptions({});
             setIsBodyweight(false);
-            setWeight("");
-            setReps("");
-            setSets("");
+            setSetRows([{ weight: "", reps: "" }]);
         }
     }, [isOpen, prefill, editingRecord]);
 
     if (!isOpen) return null;
 
+    let prevWeightHint = "";
+    let prevRepsHint = "";
+    const rowHints = setRows.map((row) => {
+        const hint = {
+            weight: prevWeightHint,
+            reps: prevRepsHint
+        };
+        if (!isBodyweight && row.weight !== "") {
+            prevWeightHint = row.weight;
+        }
+        if (row.reps !== "") {
+            prevRepsHint = row.reps;
+        }
+        return hint;
+    });
+
     const handleSelectPart = (nextPartId) => {
         setPart(nextPartId);
         if (!isCustomName) {
-            setName("");
+            setBaseName("");
+            setVariantOptions({});
         }
     };
 
     const handleSelectPresetExercise = (exercise) => {
+        const defaults = getDefaultVariantOptions(exercise);
+        const resolved = resolveExerciseVariant(exercise, defaults);
         setIsCustomName(false);
-        setName(exercise.name);
-        setIsBodyweight(Boolean(exercise.isBodyweight));
-        if (exercise.isBodyweight) {
-            setWeight("");
+        setBaseName(exercise.name);
+        setVariantOptions(defaults);
+        setIsBodyweight(Boolean(resolved.isBodyweight));
+        if (resolved.isBodyweight) {
+            setSetRows((prev) => prev.map((row) => ({ ...row, weight: "" })));
+        }
+    };
+
+    const handleChangeVariantOption = (groupId, optionId) => {
+        const nextOptions = {
+            ...variantOptions,
+            [groupId]: optionId
+        };
+        setVariantOptions(nextOptions);
+
+        // 선택한 옵션이 맨몸/중량 속성을 바꿀 때만 자동 동기화
+        if (selectedExercise) {
+            const group = selectedExercise.optionGroups?.find((g) => g.id === groupId);
+            const chosenOpt = group?.options?.find((o) => o.id === optionId);
+            if (chosenOpt && typeof chosenOpt.isBodyweight === "boolean") {
+                setIsBodyweight(chosenOpt.isBodyweight);
+                if (chosenOpt.isBodyweight) {
+                    setSetRows((prev) => prev.map((row) => ({ ...row, weight: "" })));
+                }
+            }
         }
     };
 
     const handleEnableCustomInput = () => {
         setIsCustomName((prev) => !prev);
-        setName("");
+        setBaseName("");
+        setCustomName("");
+        setVariantOptions({});
     };
 
     const handleToggleBodyweight = () => {
         setIsBodyweight((prev) => {
             const next = !prev;
-            if (next) setWeight("");
+            if (next) {
+                setSetRows((rows) => rows.map((row) => ({ ...row, weight: "" })));
+            }
             return next;
         });
+    };
+
+    const handleChangeSetRow = (index, field, value) => {
+        setSetRows((prev) =>
+            prev.map((row, idx) => (idx === index ? { ...row, [field]: value } : row))
+        );
+    };
+
+    const handleAddSetRow = () => {
+        setSetRows((prev) => [...prev, { weight: "", reps: "" }]);
+    };
+
+    const handleRemoveSetRow = (index) => {
+        if (setRows.length <= 1) return;
+        setSetRows((prev) => prev.filter((_, idx) => idx !== index));
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (!name.trim() || !reps || !sets) {
-            alert("운동 이름, 횟수, 세트를 입력해 주세요.");
+        const finalName = isCustomName
+            ? customName.trim()
+            : resolvedExercise?.name || "";
+
+        if (!finalName) {
+            alert("운동 이름을 선택하거나 입력해 주세요.");
             return;
         }
 
-        const parsedWeight = isBodyweight || weight === "" ? 0 : Number(weight);
+        let lastWeight = 0;
+        let lastReps = 0;
+
+        const resolvedSets = setRows.map((row) => {
+            const hasWeight = !isBodyweight && row.weight !== "";
+            const w = isBodyweight ? 0 : hasWeight ? Number(row.weight) : lastWeight;
+            if (hasWeight) lastWeight = w;
+
+            const hasReps = row.reps !== "";
+            const r = hasReps ? Number(row.reps) : lastReps;
+            if (hasReps) lastReps = r;
+
+            return { weight: w, reps: r };
+        });
+
+        if (resolvedSets.some((s) => !s.reps || s.reps <= 0)) {
+            alert("1세트 횟수를 입력해 주세요.");
+            return;
+        }
+
+        const bestSet = resolvedSets.reduce((best, cur) => {
+            if (cur.weight > 0 && best.weight <= 0) return cur;
+            if (cur.weight <= 0 && best.weight > 0) return best;
+            const bestScore = best.weight > 0 ? best.weight * (1 + best.reps / 30) : best.reps;
+            const curScore = cur.weight > 0 ? cur.weight * (1 + cur.reps / 30) : cur.reps;
+            return curScore > bestScore ? cur : best;
+        }, resolvedSets[0]);
 
         setIsSaving(true);
         const isSuccess = await onSave({
             part,
-            name: name.trim(),
-            weight: parsedWeight,
-            reps: Number(reps),
-            sets: Number(sets)
+            name: finalName,
+            baseName: isCustomName ? null : selectedExercise?.name || null,
+            variantOptions:
+                !isCustomName && selectedExercise?.optionGroups?.length
+                    ? variantOptions
+                    : null,
+            customEmgRatio: !isCustomName ? resolvedExercise?.emgRatio || null : null,
+            weight: bestSet.weight,
+            reps: bestSet.reps,
+            sets: resolvedSets.length,
+            setDetails: resolvedSets
         });
         setIsSaving(false);
 
@@ -115,9 +260,12 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
             <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
                 <div className="sheet-handle" />
                 <div className="sheet-header">
-                    <h2>{editingRecord
-                            ? "운동 기록 수정" : targetDate
-                            ? `${targetDate} 기록 추가` : "운동 기록 추가"}
+                    <h2>
+                        {editingRecord
+                            ? "운동 기록 수정"
+                            : targetDate
+                              ? `${targetDate} 기록 추가`
+                              : "운동 기록 추가"}
                     </h2>
                     <button
                         type="button"
@@ -163,8 +311,8 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
                                 id="exercise-name"
                                 type="text"
                                 placeholder="운동 이름을 직접 입력하세요"
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
+                                value={customName}
+                                onChange={(e) => setCustomName(e.target.value)}
                                 autoFocus
                             />
                         ) : (
@@ -174,7 +322,7 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
                                 aria-label="추천 운동 목록"
                             >
                                 {partExercises.map((ex) => {
-                                    const isSelected = name === ex.name;
+                                    const isSelected = baseName === ex.name;
                                     return (
                                         <button
                                             key={ex.name}
@@ -193,8 +341,41 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
                         )}
                     </div>
 
+                    {!isCustomName && selectedExercise?.optionGroups?.length > 0 && (
+                        <div className="variant-panel compact">
+                            <div className="variant-preview-title">
+                                선택 운동: <strong>{resolvedExercise?.name}</strong>
+                            </div>
+                            {selectedExercise.optionGroups.map((group) => (
+                                <div key={group.id} className="variant-row">
+                                    <span className="variant-label">{group.label}</span>
+                                    <div className="variant-chip-list">
+                                        {group.options.map((opt) => (
+                                            <button
+                                                key={opt.id}
+                                                type="button"
+                                                className={`variant-chip ${
+                                                    variantOptions[group.id] === opt.id
+                                                        ? "active"
+                                                        : ""
+                                                }`}
+                                                onClick={() =>
+                                                    handleChangeVariantOption(group.id, opt.id)
+                                                }
+                                            >
+                                                {opt.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
                     <div className="weight-header-row">
-                        <span className="weight-hint">무게를 비워두거나 맨몸을 켜면 맨몸 운동으로 기록됩니다.</span>
+                        <span className="weight-hint">
+                            무게·횟수가 이전 세트와 같으면 비워두셔도 자동 유지됩니다.
+                        </span>
                         <button
                             type="button"
                             className={`bodyweight-toggle ${isBodyweight ? "active" : ""}`}
@@ -204,44 +385,64 @@ function AddWorkoutSheet({ isOpen, onClose, onSave, prefill, editingRecord, targ
                         </button>
                     </div>
 
-                    <div className="number-row">
-                        <div className="input-group">
-                            <label htmlFor="weight">무게 (선택)</label>
-                            <input
-                                id="weight"
-                                type="number"
-                                step="0.5"
-                                min="0"
-                                placeholder={isBodyweight ? "맨몸" : "kg"}
-                                value={isBodyweight ? "" : weight}
-                                disabled={isBodyweight}
-                                onChange={(e) => setWeight(e.target.value)}
-                            />
+                    <div className="set-editor-box">
+                        <div className="set-editor-head">
+                            <span>세트</span>
+                            <span>무게 (kg)</span>
+                            <span>횟수 (회)</span>
+                            <span />
                         </div>
 
-                        <div className="input-group">
-                            <label htmlFor="reps">횟수 (회)</label>
-                            <input
-                                id="reps"
-                                type="number"
-                                min="1"
-                                placeholder="12"
-                                value={reps}
-                                onChange={(e) => setReps(e.target.value)}
-                            />
+                        <div className="set-rows-list">
+                            {setRows.map((row, idx) => (
+                                <div key={idx} className="set-row">
+                                    <span className="set-index-badge">{idx + 1}세트</span>
+                                    <input
+                                        type="number"
+                                        step="0.5"
+                                        min="0"
+                                        placeholder={
+                                            isBodyweight
+                                                ? "맨몸"
+                                                : rowHints[idx].weight
+                                                  ? `${rowHints[idx].weight}`
+                                                  : "kg"
+                                        }
+                                        value={isBodyweight ? "" : row.weight}
+                                        disabled={isBodyweight}
+                                        onChange={(e) =>
+                                            handleChangeSetRow(idx, "weight", e.target.value)
+                                        }
+                                    />
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        placeholder={rowHints[idx].reps || "12"}
+                                        value={row.reps}
+                                        onChange={(e) =>
+                                            handleChangeSetRow(idx, "reps", e.target.value)
+                                        }
+                                    />
+                                    <button
+                                        type="button"
+                                        className="remove-set-btn"
+                                        onClick={() => handleRemoveSetRow(idx)}
+                                        disabled={setRows.length <= 1}
+                                        aria-label={`${idx + 1}세트 삭제`}
+                                    >
+                                        ✕
+                                    </button>
+                                </div>
+                            ))}
                         </div>
 
-                        <div className="input-group">
-                            <label htmlFor="sets">세트</label>
-                            <input
-                                id="sets"
-                                type="number"
-                                min="1"
-                                placeholder="4"
-                                value={sets}
-                                onChange={(e) => setSets(e.target.value)}
-                            />
-                        </div>
+                        <button
+                            type="button"
+                            className="add-set-btn"
+                            onClick={handleAddSetRow}
+                        >
+                            + 세트 추가 ({setRows.length + 1}세트)
+                        </button>
                     </div>
 
                     <button type="submit" className="submit-btn" disabled={isSaving}>
