@@ -1222,9 +1222,9 @@ input {
     cursor: default;
 }
 
-.calendar-cell:not(.empty):hover {
+/* .calendar-cell:not(.empty):hover {
     background-color: var(--bg-elevated);
-}
+} */
 
 .calendar-cell.today {
     border-color: var(--border-color);
