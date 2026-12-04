@@ -742,14 +742,14 @@ function AddWorkoutSheet({
 
                                 <button
                                     type="button"
-                                    className="incline-toggle-link"
+                                    className={`incline-toggle-link ${isInclineOpen ? "open" : ""}`}
                                     onClick={() =>
                                         setIsInclineOpen((prev) => !prev)
                                     }
                                 >
                                     {isInclineOpen
                                         ? "경사도 입력 접기 ▴"
-                                        : "+ 경사도(%)도 함께 입력하기 (선택)"}
+                                        : "+ 경사도(%) 추가 입력 (선택)"}
                                 </button>
 
                                 {isInclineOpen && (
@@ -1016,8 +1016,8 @@ function AddWorkoutSheet({
                                         {advancedSummaryText}
                                     </span>
                                 </div>
-                                <span className="advanced-toggle-arrow">
-                                    {isAdvancedOpen ? "▴" : "▾"}
+                                <span className="advanced-toggle-badge">
+                                    {isAdvancedOpen ? "접기 ▴" : "변경 ▾"}
                                 </span>
                             </button>
 

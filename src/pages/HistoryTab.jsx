@@ -4,7 +4,8 @@ import {
     formatWorkoutDetail,
     getRirConfig
 } from "../data/recommendData";
-import { calcRecordVolume, getPrRecordIds } from "../utils/workoutAnalytics";
+import { calcRecordVolume, getPrRecordIds, calcEffectiveSets } from "../utils/workoutAnalytics";
+import { GOAL_PRESETS } from "../data/goalGuides";
 import { calcDailyCalorieSummary } from "../utils/calories";
 import GrowthChartCard from "../components/GrowthChartCard";
 
@@ -47,10 +48,45 @@ function HistoryTab({
 
     const workoutDateSet = new Set(records.map((item) => item.date));
 
+    const hasGoalProfile = Boolean(goalProfile?.goalType);
+    const currentPreset = hasGoalProfile
+        ? GOAL_PRESETS[goalProfile.goalType] || GOAL_PRESETS.leanmass
+        : null;
+    const dailyTargetSets = hasGoalProfile
+        ? goalProfile.dailyTargetSets || currentPreset?.defaultDailySets || 0
+        : 0;
+    const weeklyTargetDays = goalProfile?.weeklyTargetDays || 0;
+
+    // 날짜별 유효 세트 합계 맵 (캘린더 점 2단계 구분용)
+    const dailyEffectiveSetsMap = useMemo(() => {
+        const grouped = {};
+        records.forEach((item) => {
+            if (!item.date) return;
+            if (!grouped[item.date]) grouped[item.date] = [];
+            grouped[item.date].push(item);
+        });
+        const result = {};
+        Object.entries(grouped).forEach(([dateKey, list]) => {
+            result[dateKey] = calcEffectiveSets(list);
+        });
+        return result;
+    }, [records]);
+
     const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}`;
     const monthlyWorkoutDays = [...workoutDateSet].filter((dateStr) =>
         dateStr.startsWith(monthPrefix)
     ).length;
+    const monthlyTargetDays =
+        weeklyTargetDays > 0
+            ? Math.min(
+                  daysInMonth,
+                  Math.max(1, Math.round(weeklyTargetDays * (daysInMonth / 7)))
+              )
+            : 0;
+    const monthlyProgress =
+        monthlyTargetDays > 0
+            ? Math.min(100, Math.round((monthlyWorkoutDays / monthlyTargetDays) * 100))
+            : 0;
 
     const selectedRecords = records.filter(
         (item) => item.date === selectedDate
@@ -64,6 +100,11 @@ function HistoryTab({
             item.category === "cardio" ? sum : sum + Number(item.sets || 0),
         0
     );
+    const selectedEffectiveSets = calcEffectiveSets(selectedRecords);
+    const selectedGoalProgress =
+        hasGoalProfile && dailyTargetSets > 0
+            ? Math.min(100, Math.round((selectedEffectiveSets / dailyTargetSets) * 100))
+            : 0;
     const selectedCalories = calcDailyCalorieSummary(
         selectedRecords,
         goalProfile
@@ -103,7 +144,6 @@ function HistoryTab({
     });
 
     const weeklyDoneDays = weekDays.filter((d) => d.hasWorkout).length;
-    const weeklyTargetDays = goalProfile?.weeklyTargetDays || 0;
     const weeklyProgress =
         weeklyTargetDays > 0
             ? Math.min(100, Math.round((weeklyDoneDays / weeklyTargetDays) * 100))
@@ -212,7 +252,9 @@ function HistoryTab({
                                     {year}년 {month + 1}월
                                 </h2>
                                 <span className="month-count-text">
-                                    이번 달 {monthlyWorkoutDays}일 운동
+                                    {monthlyTargetDays > 0
+                                        ? `${month + 1}월 목표 ${monthlyWorkoutDays} / ${monthlyTargetDays}일 (${monthlyProgress}%)`
+                                        : `${month + 1}월 ${monthlyWorkoutDays}일 운동`}
                                 </span>
                             </div>
 
@@ -237,6 +279,17 @@ function HistoryTab({
                             </button>
                         </div>
 
+                        {monthlyTargetDays > 0 && (
+                            <div className="month-progress-wrap">
+                                <div className="progress-track month-progress-track">
+                                    <div
+                                        className="progress-fill"
+                                        style={{ width: `${monthlyProgress}%` }}
+                                    />
+                                </div>
+                            </div>
+                        )}
+
                         <div className="calendar-weekdays">
                             {WEEKDAYS.map((dayName) => (
                                 <span key={dayName}>{dayName}</span>
@@ -256,6 +309,11 @@ function HistoryTab({
 
                                 const dateKey = formatDateKey(year, month, day);
                                 const hasWorkout = workoutDateSet.has(dateKey);
+                                const isGoalMet =
+                                    hasGoalProfile &&
+                                    dailyTargetSets > 0 &&
+                                    (dailyEffectiveSetsMap[dateKey] || 0) >=
+                                        dailyTargetSets;
                                 const isSelected = dateKey === selectedDate;
                                 const isToday = dateKey === today;
 
@@ -272,12 +330,23 @@ function HistoryTab({
                                         <span
                                             className={`workout-dot ${
                                                 hasWorkout ? "visible" : ""
-                                            }`}
+                                            } ${isGoalMet ? "goal-met" : ""}`}
                                         />
                                     </button>
                                 );
                             })}
                         </div>
+
+                        {hasGoalProfile && dailyTargetSets > 0 && (
+                            <div className="calendar-dot-legend">
+                                <span className="calendar-legend-item">
+                                    <span className="workout-dot visible" /> 운동 기록
+                                </span>
+                                <span className="calendar-legend-item">
+                                    <span className="workout-dot visible goal-met" /> 일일 목표 달성
+                                </span>
+                            </div>
+                        )}
                     </section>
 
                     <section className="history-detail-section">
@@ -322,6 +391,22 @@ function HistoryTab({
                                             </span>
                                         )}
                                     </div>
+                                    {hasGoalProfile && dailyTargetSets > 0 && (
+                                        <div className="day-goal-progress">
+                                            <div className="day-goal-progress-head">
+                                                <span>일일 목표 달성도</span>
+                                                <strong>
+                                                    {selectedEffectiveSets} / {dailyTargetSets}세트 ({selectedGoalProgress}%)
+                                                </strong>
+                                            </div>
+                                            <div className="progress-track day-progress-track">
+                                                <div
+                                                    className="progress-fill"
+                                                    style={{ width: `${selectedGoalProgress}%` }}
+                                                />
+                                            </div>
+                                        </div>
+                                    )}
                                     <div className="active-part-tags">
                                         {selectedParts.map((partId) => (
                                             <span key={partId} className="part-badge">

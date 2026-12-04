@@ -127,6 +127,17 @@ function HomeTab({
         () => calcDailyCalorieSummary(todayRecords, activeProfile),
         [todayRecords, activeProfile]
     );
+    const todayCardioMin = useMemo(
+        () =>
+            todayRecords.reduce(
+                (sum, item) =>
+                    item.category === "cardio"
+                        ? sum + Number(item.durationMin || 0)
+                        : sum,
+                0
+            ),
+        [todayRecords]
+    );
     const startSuggestion = useMemo(
         () => buildStartSuggestion(records, today),
         [records, today]
@@ -371,6 +382,17 @@ function HomeTab({
                             >
                                 목표 설정하기 →
                             </button>
+                        </div>
+                    )}
+
+                    {todayCardioMin > 0 && (
+                        <div className="today-cardio-badge">
+                            <span className="today-cardio-label">🏃 오늘 유산소</span>
+                            <strong>
+                                {todayCardioMin}분
+                                {calorieSummary.cardioKcal > 0 &&
+                                    ` · 약 ${calorieSummary.cardioKcal.toLocaleString()} kcal`}
+                            </strong>
                         </div>
                     )}
                 </section>
