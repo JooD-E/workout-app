@@ -1,37 +1,56 @@
+/* =========================================================
+   운동 기록장 통합 스타일시트 (중복 제거 · 반응형 통합 정리본)
+   ========================================================= */
+
 :root {
-    /* [모노 다크 + 코랄 히트맵 테마] */
-    --bg-outer: #08090b;
-    --bg-app: #0f1115;
-    --bg-surface: #171a20;
-    --bg-elevated: #22262f;
-    --border-color: #292e38;
-
-    --text-main: #f3f4f6;
-    --text-sub: #8e96a4;
-
-    /* 조작 UI*/
-    --accent: #f3f4f6;
-    --accent-hover: #d1d5db;
-    --accent-soft: rgba(255, 255, 255, 0.1);
-    --accent-text: #0f1115;
-
-    /* 근육 히트맵 : 코랄 레드 2단계 */
-    --muscle-idle: #2a2f3a;
-    --muscle-secondary: #7c3238; /* 협응근 (연한 코랄) */
-    --muscle-primary: #ff4d4f;   /* 주동근 (진한 코랄) */
-    --muscle-lv1: #f59e0b;       /* 강도 1단계 (1~3) */
-    --muscle-lv2: #b85d63;       /* 강도 2단계 (4~7) */
-    --muscle-lv3: #ff4d4f;       /* 강도 3단계 (8~10) */
-
+    /* 딥 슬레이트 베이스 (90% 무채색 + 10% 절제된 목표별 포인트) */
+    --bg-outer: #090c12;
+    --bg-app: #0e131b;
+    --bg-surface: #151b26;
+    --bg-card: #151b26;
+    --bg-elevated: #1e2636;
+    --border-color: #273144;
+    --text-main: #f1f5f9;
+    --text-sub: #8e9ab0;
+    --accent: #60a5fa;
+    --accent-hover: #3b82f6;
+    --accent-soft: rgba(96, 165, 250, 0.14);
+    --accent-glow: rgba(96, 165, 250, 0.08);
+    --accent-text: #07192f;
+    /* 근육 히트맵: 조작 UI와 역할 분리된 코랄·앰버 독립 유지 */
+    --muscle-idle: #273042;
+    --muscle-secondary: #7c3238;
+    --muscle-primary: #ff4d4f;
+    --muscle-lv1: #f59e0b;
+    --muscle-lv2: #b85d63;
+    --muscle-lv3: #ff4d4f;
     --danger: #ef4444;
     --danger-hover: #dc2626;
-    --overlay: rgba(0, 0, 0, 0.72);
+    --overlay: rgba(4, 7, 12, 0.76);
+}
 
-    /* [참고: 나중에 색 바꿀 때 복붙용 프리셋]
-       - 에메랄드 민트: --accent: #10b981; --accent-hover: #059669; --accent-soft: rgba(16, 185, 129, 0.16); --accent-glow: rgba(16, 185, 129, 0.45);
-       - 볼트 라임:     --accent: #a3e635; --accent-hover: #84cc16; --accent-soft: rgba(163, 230, 53, 0.16); --accent-glow: rgba(163, 230, 53, 0.45); --accent-text: #0f1115;
-       - 강렬한 레드:   --accent: #f43f5e; --accent-hover: #e11d48; --accent-soft: rgba(244, 63, 94, 0.16); --accent-glow: rgba(244, 63, 94, 0.45);
-    */
+:root[data-goal="diet"] {
+    --accent: #34d399;
+    --accent-hover: #10b981;
+    --accent-soft: rgba(52, 211, 153, 0.14);
+    --accent-glow: rgba(52, 211, 153, 0.08);
+    --accent-text: #05261c;
+}
+
+:root[data-goal="leanmass"] {
+    --accent: #60a5fa;
+    --accent-hover: #3b82f6;
+    --accent-soft: rgba(96, 165, 250, 0.14);
+    --accent-glow: rgba(96, 165, 250, 0.08);
+    --accent-text: #07192f;
+}
+
+:root[data-goal="bulk"] {
+    --accent: #fb7185;
+    --accent-hover: #f43f5e;
+    --accent-soft: rgba(251, 113, 133, 0.14);
+    --accent-glow: rgba(251, 113, 133, 0.08);
+    --accent-text: #2c070f;
 }
 
 * {
@@ -48,8 +67,7 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-button,
-input {
+button, input {
     font-family: inherit;
 }
 
@@ -60,9 +78,6 @@ input {
     text-align: left;
 }
 
-/* =========================================================
-   모바일 앱 프레임 레이아웃
-   ========================================================= */
 .app-shell {
     position: relative;
     max-width: 480px;
@@ -96,9 +111,6 @@ input {
     letter-spacing: -0.02em;
 }
 
-/* =========================================================
-   상단 요약 대시보드
-   ========================================================= */
 .summary-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -117,8 +129,10 @@ input {
 }
 
 .summary-label {
-    font-size: 13px;
+    font-size: 12px;
     color: var(--text-sub);
+    display: block;
+    margin-bottom: 4px;
 }
 
 .summary-value {
@@ -133,9 +147,6 @@ input {
     color: var(--text-sub);
 }
 
-/* =========================================================
-   운동 목록 카드
-   ========================================================= */
 .section-title-row {
     display: flex;
     align-items: center;
@@ -293,9 +304,6 @@ input {
     border-color: var(--accent);
 }
 
-/* =========================================================
-   근육 추천 탭 & SVG 일러스트 (2단계 핵심)
-   ========================================================= */
 .muscle-stage-card {
     background-color: var(--bg-surface);
     border: 1px solid var(--border-color);
@@ -347,6 +355,7 @@ input {
     background-color: var(--accent);
     color: var(--accent-text);
 }
+
 .muscle-map-wrap {
     width: 100%;
     max-width: 240px;
@@ -355,6 +364,16 @@ input {
     justify-content: center;
     align-items: center;
     padding: 8px 0 12px;
+    --bm-padding: 0;
+    --bm-max-width: 240px;
+    --bm-max-height: 320px;
+    --bm-background-fill: #94a3b8;
+    --bm-background-opacity: 0.08;
+    --bm-region-stroke: #0f1115;
+    --bm-region-stroke-width: 0.25;
+    --bm-region-inactive-opacity: 0.85;
+    --bm-tooltip-bg: rgba(15, 17, 21, 0.94);
+    --bm-tooltip-color: #f3f4f6;
 }
 
 .muscle-map-wrap > * {
@@ -500,9 +519,6 @@ input {
     line-height: 1.5;
 }
 
-/* =========================================================
-   준비 중인 탭 화면
-   ========================================================= */
 .placeholder-tab {
     padding: 80px 20px;
     text-align: center;
@@ -522,9 +538,6 @@ input {
     line-height: 1.5;
 }
 
-/* =========================================================
-   우측 하단 플로팅 + 버튼 (FAB)
-   ========================================================= */
 .fab-btn {
     position: fixed;
     bottom: 84px;
@@ -556,9 +569,6 @@ input {
     transform: scale(0.95);
 }
 
-/* =========================================================
-   하단 고정 탭 바 (Bottom Navigation)
-   ========================================================= */
 .bottom-nav {
     position: fixed;
     bottom: 0;
@@ -611,36 +621,29 @@ input {
     color: var(--accent);
 }
 
-/* =========================================================
-   아래에서 올라오는 바텀 시트 (AddWorkoutSheet)
-   ========================================================= */
 .sheet-backdrop {
     position: fixed;
     inset: 0;
-    background-color: var(--overlay);
+    z-index: 1000;
+    background-color: rgba(0, 0, 0, 0.62);
     display: flex;
-    justify-content: center;
     align-items: flex-end;
-    z-index: 50;
+    justify-content: center;
 }
 
 .sheet-panel {
     width: 100%;
     max-width: 480px;
+    max-height: 88dvh;
     background-color: var(--bg-surface);
     border-top: 1px solid var(--border-color);
-    border-radius: 24px 24px 0 0;
-    padding: 12px 20px 28px;
-    animation: slideUp 0.22s ease-out;
-}
-
-@keyframes slideUp {
-    from {
-        transform: translateY(100%);
-    }
-    to {
-        transform: translateY(0);
-    }
+    border-radius: 22px 22px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: transform 0.22s ease;
+    will-change: transform;
 }
 
 .sheet-handle {
@@ -844,7 +847,6 @@ input {
     border-color: var(--text-sub);
 }
 
-/* ===== 세트별 무게·횟수 입력 (피라미드 대응) ===== */
 .set-editor-box {
     display: flex;
     flex-direction: column;
@@ -855,8 +857,7 @@ input {
     border: 1px solid var(--border-color);
 }
 
-.set-editor-head,
-.set-row {
+.set-editor-head, .set-row {
     display: grid;
     grid-template-columns: 46px minmax(0, 1fr) minmax(0, 1fr) 30px;
     align-items: center;
@@ -945,9 +946,6 @@ input {
     background-color: rgba(255, 255, 255, 0.04);
 }
 
-/* =========================================================
-   커스텀 삭제 확인 모달 (ConfirmModal)
-   ========================================================= */
 .modal-backdrop {
     position: fixed;
     inset: 0;
@@ -956,7 +954,7 @@ input {
     align-items: center;
     justify-content: center;
     padding: 20px;
-    z-index: 60;
+    z-index: 1200;
 }
 
 .modal-box {
@@ -1005,8 +1003,7 @@ input {
     gap: 10px;
 }
 
-.btn-secondary,
-.btn-danger {
+.btn-secondary, .btn-danger {
     padding: 12px;
     border-radius: 10px;
     border: none;
@@ -1028,10 +1025,6 @@ input {
 .btn-danger:hover {
     background-color: var(--danger-hover);
 }
-
-/* =========================================================
-   홈 화면 미니 근육 대시보드 (3단계)
-   ========================================================= */
 
 .muscle-dashboard-card {
     background-color: var(--bg-surface);
@@ -1089,9 +1082,11 @@ input {
 }
 
 .mini-muscle-box .muscle-map-wrap {
-    width: 100%;
+    width: 120px;
     max-width: 125px;
     padding: 0;
+    --bm-max-width: 120px;
+    --bm-max-height: 190px;
 }
 
 .mini-muscle-box svg {
@@ -1106,29 +1101,6 @@ input {
     color: var(--text-sub);
 }
 
-/* 폴드 커버 화면(280~360px) 초소형 기기 대응 */
-@media (max-width: 360px) {
-    .muscle-stage-card,
-    .muscle-dashboard-card {
-        padding: 12px;
-    }
-
-    .mini-muscle-grid {
-        gap: 8px;
-    }
-
-    .mini-muscle-box {
-        padding: 8px 6px;
-    }
-
-    .muscle-map-wrap {
-        max-width: 190px;
-    }
-}
-
-/* =========================================================
-   운동 히스토리 달력 탭 (4단계)
-   ========================================================= */
 .calendar-card {
     background-color: var(--bg-surface);
     border: 1px solid var(--border-color);
@@ -1222,10 +1194,6 @@ input {
     cursor: default;
 }
 
-/* .calendar-cell:not(.empty):hover {
-    background-color: var(--bg-elevated);
-} */
-
 .calendar-cell.today {
     border-color: var(--border-color);
     background-color: var(--bg-app);
@@ -1251,7 +1219,7 @@ input {
 }
 
 .workout-dot.visible {
-    background-color: var(--accent);
+    background-color: var(--muscle-primary);
 }
 
 .calendar-cell.selected .workout-dot.visible {
@@ -1283,9 +1251,6 @@ input {
     margin-left: 4px;
 }
 
-/* =========================================================
-   주동근 · 협응근 범례 & 달력 코랄 포인트 (5단계)
-   ========================================================= */
 .muscle-legend {
     display: flex;
     align-items: center;
@@ -1321,34 +1286,6 @@ input {
     border-color: var(--muscle-primary);
 }
 
-/* 달력 출석 점만 코랄로 포인트 */
-.workout-dot.visible {
-    background-color: var(--muscle-primary);
-}
-
-/* =========================================================
-   @emmorts/body-muscles 테마 커스텀 & 1RM 목표 모달
-   ========================================================= */
-.muscle-map-wrap {
-    width: 100%;
-    --bm-padding: 0;
-    --bm-max-width: 240px;
-    --bm-max-height: 320px;
-    --bm-background-fill: #94a3b8;
-    --bm-background-opacity: 0.08;
-    --bm-region-stroke: #0f1115;
-    --bm-region-stroke-width: 0.25;
-    --bm-region-inactive-opacity: 0.85;
-    --bm-tooltip-bg: rgba(15, 17, 21, 0.94);
-    --bm-tooltip-color: #f3f4f6;
-}
-
-.mini-muscle-box .muscle-map-wrap {
-    width: 120px;
-    --bm-max-width: 120px;
-    --bm-max-height: 190px;
-}
-
 .header-top-row {
     display: flex;
     align-items: flex-end;
@@ -1380,7 +1317,7 @@ input {
     align-items: center;
     justify-content: center;
     padding: 20px;
-    z-index: 60;
+    z-index: 1100;
 }
 
 .goal-modal {
@@ -1449,12 +1386,11 @@ input {
 
 .calc-row {
     display: grid;
-    grid-template-columns: 1fr 1fr auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
     gap: 8px;
 }
 
-.calc-row input,
-.goal-form input {
+.calc-row input, .goal-form input {
     width: 100%;
     padding: 10px 12px;
     border-radius: 10px;
@@ -1462,6 +1398,8 @@ input {
     background-color: var(--bg-elevated);
     color: var(--text-main);
     font-size: 14px;
+    min-width: 0;
+    box-sizing: border-box;
 }
 
 .calc-btn {
@@ -1477,8 +1415,9 @@ input {
 
 .goal-input-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    align-items: end;
 }
 
 .form-error {
@@ -1499,22 +1438,18 @@ input {
     cursor: pointer;
 }
 
-
-/* 3단계 강도 범례 점 */
 .legend-dot.lv1 {
     background-color: var(--muscle-lv1);
 }
+
 .legend-dot.lv2 {
     background-color: var(--muscle-lv2);
 }
+
 .legend-dot.lv3 {
     background-color: var(--muscle-lv3);
 }
 
-
-/* =========================================================
-   장비/인기 필터 칩 & 주동근·협력근 비율 패널
-   ========================================================= */
 .filter-chip-row {
     display: flex;
     align-items: center;
@@ -1595,10 +1530,6 @@ input {
     border-color: rgba(255, 77, 79, 0.55);
 }
 
-
-/* =========================================================
-   + 기록 시트 종목 스크롤 선택 & 1RM 종목 콤보 드롭다운
-   ========================================================= */
 .exercise-picker-header {
     display: flex;
     align-items: center;
@@ -1746,7 +1677,6 @@ input {
     color: var(--text-sub);
 }
 
-/* ===== 목표 탭 ===== */
 .goal-tab {
     display: flex;
     flex-direction: column;
@@ -1801,12 +1731,6 @@ input {
 .goal-type-btn.active {
     border-color: var(--accent);
     background-color: rgba(255, 255, 255, 0.08);
-}
-
-.goal-input-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
 }
 
 .goal-input-box {
@@ -1912,7 +1836,7 @@ input {
 .progress-fill {
     height: 100%;
     border-radius: 999px;
-    background-color: var(--muscle-primary);
+    background-color: var(--accent);
     transition: width 0.25s ease;
 }
 
@@ -1926,9 +1850,7 @@ input {
     color: var(--text-main);
 }
 
-/* ===== 홈 통합 요약 + 달성도 카드 ===== */
-.today-summary-card,
-.weekly-card {
+.today-summary-card, .weekly-card {
     background-color: var(--bg-card);
     border: 1px solid var(--border-color);
     border-radius: 16px;
@@ -1944,13 +1866,6 @@ input {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-}
-
-.summary-label {
-    display: block;
-    font-size: 12px;
-    color: var(--text-sub);
-    margin-bottom: 4px;
 }
 
 .today-summary-stats {
@@ -2028,7 +1943,6 @@ input {
     flex-shrink: 0;
 }
 
-/* ===== 기록 탭 주간 달성도 ===== */
 .weekly-title {
     font-weight: 700;
     color: var(--text-main);
@@ -2074,7 +1988,7 @@ input {
 .week-day-chip.done {
     color: var(--text-main);
 }
-/* ===== 운동 세부 옵션 (각도 · 기구 · 그립) ===== */
+
 .variant-panel {
     display: flex;
     flex-direction: column;
@@ -2152,17 +2066,6 @@ input {
     color: var(--text-main);
 }
 
-@media (max-width: 360px) {
-    .variant-row {
-        flex-direction: column;
-        gap: 4px;
-    }
-
-    .variant-label {
-        padding-top: 0;
-    }
-}
-/* ===== 홈 단순화 & 최근 기록 자동 불러오기 ===== */
 .today-progress-pct {
     font-size: 22px;
     font-weight: 800;
@@ -2211,7 +2114,6 @@ input {
     border-color: var(--text-sub);
 }
 
-/* ===== 추천 루틴 모드 & 커스텀 편집 ===== */
 .mode-switch {
     display: inline-flex;
     padding: 3px;
@@ -2301,8 +2203,7 @@ input {
     word-break: keep-all;
 }
 
-.routine-builder-card,
-.active-plan-card {
+.routine-builder-card, .active-plan-card {
     background-color: var(--bg-surface);
     border: 1px solid var(--border-color);
     border-radius: 16px;
@@ -2313,16 +2214,14 @@ input {
     margin-bottom: 20px;
 }
 
-.routine-builder-head,
-.active-plan-head {
+.routine-builder-head, .active-plan-head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 10px;
 }
 
-.routine-builder-head h3,
-.active-plan-head h2 {
+.routine-builder-head h3, .active-plan-head h2 {
     margin: 0;
     font-size: 15px;
     font-weight: 700;
@@ -2349,8 +2248,7 @@ input {
     white-space: nowrap;
 }
 
-.routine-item-list,
-.plan-checklist {
+.routine-item-list, .plan-checklist {
     list-style: none;
     padding: 0;
     margin: 0;
@@ -2389,8 +2287,7 @@ input {
     flex-shrink: 0;
 }
 
-.routine-item-info,
-.plan-item-info {
+.routine-item-info, .plan-item-info {
     flex: 1;
     min-width: 0;
     display: flex;
@@ -2398,21 +2295,18 @@ input {
     gap: 2px;
 }
 
-.routine-item-info strong,
-.plan-item-info strong {
+.routine-item-info strong, .plan-item-info strong {
     font-size: 13px;
     color: var(--text-main);
     word-break: keep-all;
 }
 
-.routine-item-info span,
-.plan-item-info span {
+.routine-item-info span, .plan-item-info span {
     font-size: 11px;
     color: var(--text-sub);
 }
 
-.routine-item-actions,
-.plan-item-actions {
+.routine-item-actions, .plan-item-actions {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -2473,7 +2367,6 @@ input {
     flex-shrink: 0;
 }
 
-/* ===== 홈 진행 중인 루틴 체크리스트 & 빠른 시작 ===== */
 .plan-kicker {
     display: block;
     font-size: 11px;
@@ -2541,8 +2434,1634 @@ input {
     cursor: pointer;
 }
 
+.sheet-panel.dragging {
+    transition: none;
+}
+
+.sheet-drag-zone {
+    flex-shrink: 0;
+    padding: 10px 18px 12px;
+    border-bottom: 1px solid var(--border-color);
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+}
+
+.sheet-drag-zone .sheet-handle {
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background-color: var(--border-color);
+    margin: 0 auto 10px;
+}
+
+.sheet-drag-zone .sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 0;
+}
+
+.sheet-title-wrap {
+    min-width: 0;
+}
+
+.sheet-title-wrap h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--text-main);
+    word-break: keep-all;
+}
+
+.sheet-subtitle {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--text-sub);
+}
+
+.sheet-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 16px 18px;
+}
+
+.sheet-footer {
+    flex-shrink: 0;
+    display: flex;
+    justify-content: flex-end;
+    padding: 12px 18px calc(14px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border-color);
+    background-color: var(--bg-surface);
+    align-items: center;
+    gap: 8px;
+}
+
+.sheet-footer .submit-btn {
+    margin-top: 0;
+    padding: 13px 18px;
+    white-space: nowrap;
+}
+
+.recommend-page.has-floating-bar {
+    padding-bottom: 92px;
+}
+
+.routine-card-cta {
+    margin-top: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.routine-floating-bar {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    width: calc(100% - 32px);
+    max-width: 448px;
+    z-index: 90;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--accent);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: pointer;
+    animation: floatingPop 0.24s ease;
+}
+
+.floating-bar-info {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.floating-bar-sub {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+.floating-bar-info strong {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.floating-bar-cta {
+    padding: 8px 12px;
+    border-radius: 10px;
+    background-color: var(--accent);
+    color: var(--accent-text);
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.routine-sheet-content {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.sheet-muscle-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.sheet-footer-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    width: 100%;
+}
+
+.secondary-sheet-btn {
+    padding: 13px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-elevated);
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.saved-routines-section {
+    margin-bottom: 18px;
+}
+
+.saved-badge {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: var(--accent);
+}
+
+.saved-delete-btn {
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background-color: transparent;
+    color: var(--text-sub);
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.saved-delete-btn:hover {
+    color: #ff6b6b;
+    border-color: #ff6b6b;
+}
+
+.save-routine-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--accent);
+}
+
+.save-routine-box label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.save-routine-box input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-surface);
+    color: var(--text-main);
+    font-size: 14px;
+    box-sizing: border-box;
+}
+
+.save-routine-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.save-routine-sub-btn {
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: transparent;
+    color: var(--text-sub);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.save-routine-confirm-btn {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: none;
+    background-color: var(--accent);
+    color: var(--accent-text);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.picker-part-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-bottom: 8px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.saved-quick-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 14px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.saved-quick-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.saved-quick-head h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.saved-quick-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.saved-quick-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-elevated);
+    color: var(--text-main);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.saved-quick-chip strong {
+    font-weight: 700;
+}
+
+.saved-quick-chip span {
+    font-size: 11px;
+    color: var(--text-sub);
+}
+
+.pr-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background-color: rgba(250, 204, 21, 0.16);
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    color: #facc15;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.growth-section {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.growth-card, .pr-board-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.growth-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.growth-select {
+    flex: 1;
+    min-width: 150px;
+    padding: 9px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-app);
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.metric-toggle {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 9px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.metric-toggle-btn {
+    padding: 6px 9px;
+    border-radius: 7px;
+    border: none;
+    background-color: transparent;
+    color: var(--text-sub);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.metric-toggle-btn.active {
+    background-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.growth-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.growth-kpi-box {
+    padding: 10px 8px;
+    border-radius: 12px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.growth-kpi-box span {
+    font-size: 10px;
+    color: var(--text-sub);
+}
+
+.growth-kpi-box strong {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--text-main);
+    word-break: keep-all;
+}
+
+.growth-up {
+    color: #4ade80 !important;
+}
+
+.growth-down {
+    color: #f87171 !important;
+}
+
+.chart-focus-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background-color: var(--bg-elevated);
+    font-size: 12px;
+}
+
+.chart-focus-date {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-sub);
+    font-weight: 600;
+}
+
+.chart-focus-bar strong {
+    color: var(--text-main);
+    font-weight: 800;
+}
+
+.chart-svg-wrap {
+    width: 100%;
+    padding: 6px 2px 0;
+}
+
+.growth-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+}
+
+.chart-grid-line {
+    stroke: var(--border-color);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+}
+
+.chart-axis-text {
+    fill: var(--text-sub);
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.chart-line {
+    stroke: var(--accent);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.chart-point-group {
+    cursor: pointer;
+}
+
+.chart-dot {
+    fill: var(--bg-surface);
+    stroke: var(--accent);
+    stroke-width: 2.5;
+    transition: r 0.15s ease;
+}
+
+.chart-dot.is-pr {
+    stroke: #facc15;
+}
+
+.chart-dot.is-active {
+    fill: var(--accent);
+}
+
+.chart-dot.is-pr.is-active {
+    fill: #facc15;
+}
+
+.chart-dot-halo {
+    fill: var(--accent);
+    opacity: 0.22;
+}
+
+.chart-single-hint {
+    margin: 6px 0 0;
+    font-size: 11px;
+    color: var(--text-sub);
+    text-align: center;
+}
+
+.pr-board-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pr-board-item {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-app);
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+}
+
+.pr-board-item.active {
+    border-color: var(--accent);
+    background-color: var(--bg-elevated);
+}
+
+.pr-board-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.pr-board-title {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.pr-board-title strong {
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pr-board-title span {
+    font-size: 11px;
+    color: var(--text-sub);
+}
+
+.pr-board-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.pr-board-right strong {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--accent);
+}
+
+.pr-board-right span {
+    font-size: 10px;
+    color: var(--text-sub);
+}
+
+
+/* =========================================================
+   신규 기능 UI (토스트 · 공용 모달 · 1RM 모달 2열 · RIR · 직접입력 · 순서 이동)
+   ========================================================= */
+.app-toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(90px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 1500;
+    max-width: calc(100% - 40px);
+    padding: 11px 16px;
+    border-radius: 12px;
+    background-color: rgba(243, 244, 246, 0.96);
+    color: #0f1115;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    text-align: center;
+    word-break: keep-all;
+    animation: toastFadeIn 0.2s ease-out;
+}
+
+.modal-desc {
+    font-size: 13px;
+    color: var(--text-sub);
+    line-height: 1.5;
+    margin-bottom: 14px;
+    word-break: keep-all;
+}
+
+.btn-primary-modal {
+    flex: 1;
+    padding: 12px;
+    border-radius: 12px;
+    border: none;
+    background-color: var(--accent);
+    color: var(--accent-text);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* 1RM 모달 전용 2열 그리드 (GoalTab 3열 .goal-input-grid와 충돌 제거) */
+.onerm-input-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: end;
+}
+
+.onerm-input-grid .form-group {
+    min-width: 0;
+}
+
+.onerm-input-grid input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+/* 1RM 목표 삭제 & 3단계 자동 폴백 가이드 */
+.onerm-head-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.auto-onerm-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.auto-onerm-note {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-sub);
+    line-height: 1.45;
+}
+
+.onerm-item.auto-est {
+    border-style: dashed;
+}
+
+.rir-fallback-box {
+    margin-top: 12px;
+    padding: 14px;
+    border-radius: 12px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.rir-fallback-box strong {
+    font-size: 13px;
+    color: var(--text-main);
+}
+
+.rir-fallback-box p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-main);
+    line-height: 1.45;
+}
+
+.rir-fallback-box span {
+    font-size: 11px;
+    color: var(--text-sub);
+}
+
+/* ACSM / RIR 3단계 체감 강도 칩 */
+.rir-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.rir-chip {
+    padding: 9px 6px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-app);
+    color: var(--text-sub);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    text-align: center;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.rir-chip strong {
+    font-size: 12px;
+    color: var(--text-main);
+    white-space: nowrap;
+}
+
+.rir-chip span {
+    font-size: 10px;
+    color: var(--text-sub);
+    line-height: 1.25;
+    word-break: keep-all;
+}
+
+.rir-chip.active {
+    border-color: var(--accent);
+    background-color: var(--bg-elevated);
+}
+
+.effort-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.effort-badge.warmup {
+    background-color: rgba(148, 163, 184, 0.18);
+    color: #cbd5e1;
+}
+
+.effort-badge.failure {
+    background-color: rgba(255, 77, 79, 0.18);
+    color: #ff6b6b;
+}
+
+.sub-set-note {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+/* 직접입력: 유사 종목 제안 & 세부 근육 칩 */
+.custom-input-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.similar-suggest-box,
+.custom-muscle-box {
+    padding: 10px;
+    border-radius: 10px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.similar-suggest-box {
+    border-color: rgba(250, 204, 21, 0.45);
+}
+
+.similar-suggest-label,
+.custom-muscle-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+.similar-suggest-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.similar-suggest-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-elevated);
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.similar-suggest-chip span {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+/* 루틴 편집 순서 이동 버튼 */
+.routine-order-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.order-move-btn {
+    width: 22px;
+    height: 18px;
+    padding: 0;
+    border-radius: 5px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-surface);
+    color: var(--text-sub);
+    font-size: 9px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.order-move-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+}
+
+
+
+/* =========================================================
+   초보 직관형 홈 시작 카드 & 입력 시트 점진적 공개 UI
+   ========================================================= */
+.home-start-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    padding: 18px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.start-suggestion-pill {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+}
+
+.start-suggestion-badge {
+    flex-shrink: 0;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background-color: rgba(255, 77, 79, 0.16);
+    color: #ff8587;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.start-suggestion-pill p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-main);
+    line-height: 1.45;
+    word-break: keep-all;
+}
+
+.home-start-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.home-start-head h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.01em;
+}
+
+.home-start-head span {
+    font-size: 12px;
+    color: var(--text-sub);
+    word-break: keep-all;
+}
+
+.start-primary-btn {
+    width: 100%;
+    padding: 14px 16px;
+    border: none;
+    border-radius: 12px;
+    background-color: var(--accent);
+    color: var(--accent-text);
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.start-primary-btn:hover {
+    background-color: var(--accent-hover);
+}
+
+.start-primary-btn:active {
+    transform: scale(0.99);
+}
+
+.start-quick-section {
+    padding-top: 12px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.start-quick-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.start-quick-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-sub);
+}
+
+.quick-starter-row.left-align {
+    justify-content: flex-start;
+    margin-top: 0;
+}
+
+/* 입력 시트: 대표 종목 배지 & 한 줄 자세 팁 */
+.exercise-option-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.popular-mini-tag {
+    flex-shrink: 0;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background-color: rgba(255, 77, 79, 0.15);
+    color: #ff8587;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.exercise-tip-bar {
+    margin: 2px 0 0;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    font-size: 12px;
+    color: var(--text-sub);
+    line-height: 1.45;
+    word-break: keep-all;
+}
+
+/* 입력 시트: 점진적 공개(상세 설정 접이식 바) */
+.advanced-disclosure {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.advanced-toggle-btn {
+    width: 100%;
+    padding: 11px 13px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-app);
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.advanced-toggle-btn.open {
+    border-color: var(--accent);
+    background-color: var(--bg-elevated);
+}
+
+.advanced-toggle-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.advanced-toggle-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.advanced-toggle-summary {
+    font-size: 11px;
+    color: var(--text-sub);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.advanced-toggle-arrow {
+    font-size: 13px;
+    color: var(--text-sub);
+    flex-shrink: 0;
+}
+
+.advanced-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+}
+
+
+/* =========================================================
+   온보딩 목표 설정 팝업 · 유산소 & 칼로리 · 신체 정보 UI
+   ========================================================= */
+.home-start-card,
+.today-summary-card,
+.muscle-dashboard-card,
+.active-plan-card,
+.goal-card,
+.calendar-card,
+.weekly-card {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.onboarding-overlay {
+    z-index: 1300;
+}
+
+.onboarding-modal {
+    max-width: 410px;
+    max-height: 90dvh;
+    overflow-y: auto;
+}
+
+.onboarding-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 16px;
+}
+
+.onboarding-kicker {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+}
+
+.onboarding-head h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.onboarding-head p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-sub);
+    line-height: 1.45;
+    word-break: keep-all;
+}
+
+.onboarding-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.onboarding-card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.onboarding-goal-card {
+    width: 100%;
+    padding: 13px 14px;
+    border-radius: 14px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-app);
+    color: var(--text-main);
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.onboarding-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.onboarding-card-top strong {
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.onboarding-card-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background-color: var(--bg-elevated);
+    color: var(--text-sub);
+}
+
+.onboarding-goal-card p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-sub);
+    line-height: 1.4;
+    word-break: keep-all;
+}
+
+.onboarding-goal-card.tone-diet.active {
+    border-color: #34d399;
+    background-color: rgba(52, 211, 153, 0.1);
+}
+
+.onboarding-goal-card.tone-leanmass.active {
+    border-color: #60a5fa;
+    background-color: rgba(96, 165, 250, 0.1);
+}
+
+.onboarding-goal-card.tone-bulk.active {
+    border-color: #fb7185;
+    background-color: rgba(251, 113, 133, 0.1);
+}
+
+.onboarding-optional-box {
+    padding: 12px;
+    border-radius: 12px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.onboarding-optional-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+.onboarding-optional-box input {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-elevated);
+    color: var(--text-main);
+    font-size: 14px;
+}
+
+.onboarding-submit-btn {
+    width: 100%;
+    margin-top: 2px;
+}
+
+.onboarding-skip-btn {
+    width: 100%;
+    padding: 8px;
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.onboarding-skip-btn:hover {
+    color: var(--text-main);
+}
+
+/* 웨이트 | 유산소 세그먼트 & 유산소 입력 폼 */
+.category-segment {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+}
+
+.category-segment-btn {
+    padding: 9px 12px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-sub);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.category-segment-btn.active {
+    background-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.cardio-form-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.cardio-type-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.incline-toggle-link {
+    align-self: flex-start;
+    padding: 2px 0;
+    border: none;
+    background: transparent;
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.cardio-kcal-preview {
+    padding: 13px 14px;
+    border-radius: 14px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.cardio-kcal-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.cardio-kcal-sub {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--text-sub);
+}
+
+.cardio-kcal-value {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--accent);
+    white-space: nowrap;
+}
+
+/* 홈 칼로리 요약 줄 & 유산소 배지 */
+.today-kcal-line {
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.today-kcal-line span {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+.kcal-weight-hint {
+    opacity: 0.85;
+}
+
+.part-badge.cardio-badge {
+    background-color: rgba(56, 189, 248, 0.16);
+    color: #38bdf8;
+}
+
+/* 목표 탭: 2열 목표 입력 & 신체 정보 구분선 */
+.goal-input-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.body-info-divider {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-color);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+.computed-age-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background-color: var(--accent-soft);
+    color: var(--accent);
+    white-space: nowrap;
+}
+
+
+/* =========================================================
+   앱 포인트 컬러 커스텀 선택기 & 온보딩 테마 안내
+   ========================================================= */
+.onboarding-theme-note {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+    line-height: 1.4;
+    word-break: keep-all;
+}
+
+.theme-picker-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.theme-picker-sub {
+    font-size: 11px;
+    color: var(--text-sub);
+}
+
+.theme-swatch-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.theme-swatch-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-app);
+    color: var(--text-sub);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.theme-swatch-btn.active {
+    border-color: var(--accent);
+    background-color: var(--accent-soft);
+    color: var(--text-main);
+    font-weight: 700;
+}
+
+.theme-swatch-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+.theme-swatch-dot.is-auto {
+    background-image: linear-gradient(135deg, #34d399 0%, #60a5fa 50%, #fb7185 100%);
+}
+
+.theme-custom-picker input[type="color"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    border: none;
+    padding: 0;
+}
+
+
+/* 헤더 이름 옆 팔레트 테마 버튼 & 미니 테마 모달 */
+.user-bar-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.theme-trigger-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-elevated);
+    color: var(--text-sub);
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.theme-trigger-btn:hover {
+    border-color: var(--accent);
+    color: var(--text-main);
+}
+
+.theme-trigger-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+}
+
+.theme-modal-overlay {
+    z-index: 1350;
+}
+
+.theme-modal {
+    max-width: 360px;
+}
+
+.theme-modal-desc {
+    margin: -6px 0 14px;
+    font-size: 12px;
+    color: var(--text-sub);
+    line-height: 1.45;
+    word-break: keep-all;
+}
+
+.theme-modal-done-btn {
+    width: 100%;
+    margin-top: 16px;
+    padding: 12px;
+    font-size: 14px;
+}
+
+/* =========================================================
+   애니메이션 (Keyframes)
+   ========================================================= */
+
+@keyframes slideUp {
+    from {
+        transform: translateY(100%);
+    }
+    to {
+        transform: translateY(0);
+    }
+}
+
+@keyframes floatingPop {
+    0% {
+        opacity: 0.7;
+        transform: translateX(-50%) translateY(8px) scale(0.98);
+    }
+    100% {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0) scale(1);
+    }
+}
+
+@keyframes toastFadeIn {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+}
+
+
+/* =========================================================
+   반응형 미디어 쿼리 (브레이크포인트별 일괄 통합)
+   ========================================================= */
+
+@media (max-width: 360px) {
+    .muscle-stage-card,
+    .muscle-dashboard-card {
+        padding: 12px;
+    }
+
+    .mini-muscle-grid {
+        gap: 8px;
+    }
+
+    .mini-muscle-box {
+        padding: 8px 6px;
+    }
+
+    .muscle-map-wrap {
+        max-width: 190px;
+    }
+
+    .variant-row {
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .variant-label {
+        padding-top: 0;
+    }
+}
+
 @media (max-width: 340px) {
     .routine-selector-grid {
         grid-template-columns: 1fr;
+    }
+
+    .routine-floating-bar {
+        padding: 10px 12px;
+        gap: 8px;
+    }
+
+    .floating-bar-info strong {
+        font-size: 13px;
+    }
+
+    .floating-bar-cta {
+        padding: 7px 10px;
+        font-size: 11px;
+    }
+
+    .growth-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+    .rir-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .onerm-input-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (min-width: 768px) {
+    body {
+        background-image:
+            radial-gradient(640px circle at 50% 0%, var(--accent-glow), transparent 70%),
+            radial-gradient(480px circle at 50% 100%, rgba(148, 163, 184, 0.04), transparent 70%);
+        background-attachment: fixed;
+    }
+
+    .app-shell {
+        margin: 20px auto 0;
+        min-height: calc(100vh - 20px);
+        border-top: 1px solid var(--border-color);
+        border-radius: 28px 28px 0 0;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
     }
 }

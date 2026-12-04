@@ -1,32 +1,19 @@
 import { useState, useEffect } from "react";
 import { calculateOneRm } from "../utils/oneRm";
-import { RECOMMEND_EXERCISES } from "../data/recommendData";
 
-// 3대 운동 + 대표 종목(어깨·등·팔·복근 대표) 큐레이션 목록
-const MAJOR_1RM_EXERCISES = [
-    { name: "벤치프레스", tag: "3대 · 가슴" },
+// 실제 1RM 스트렝스 지표로 쓰는 핵심 복합관절 10종목으로 압축
+const CORE_1RM_EXERCISES = [
+    { name: "바벨 벤치프레스", tag: "3대 · 가슴" },
     { name: "바벨 스쿼트", tag: "3대 · 하체" },
-    { name: "루마니안 데드리프트", tag: "3대 · 후면/하체" },
-    { name: "오버헤드 프레스", tag: "대표 · 어깨" },
-    { name: "덤벨 숄더 프레스", tag: "대표 · 어깨" },
-    { name: "바벨 로우", tag: "대표 · 등" },
-    { name: "랫풀다운", tag: "대표 · 등" },
-    { name: "레그 프레스", tag: "대표 · 하체" },
-    { name: "힙 쓰러스트", tag: "대표 · 둔근" },
-    { name: "이지바 컬", tag: "대표 · 팔(이두)" },
-    { name: "케이블 트라이셉스 푸시다운", tag: "대표 · 팔(삼두)" },
-    { name: "케이블 크런치", tag: "대표 · 복근" }
+    { name: "컨벤셔널 데드리프트", tag: "3대 · 전신/후면" },
+    { name: "스모 데드리프트", tag: "3대 · 둔근/내전" },
+    { name: "바벨 숄더 프레스", tag: "복합 · 어깨(OHP)" },
+    { name: "인클라인 바벨 벤치프레스", tag: "복합 · 윗가슴" },
+    { name: "바벨 로우", tag: "복합 · 등" },
+    { name: "중량 풀업 (턱걸이)", tag: "복합 · 광배" },
+    { name: "중량 딥스 (가슴)", tag: "복합 · 아랫가슴" },
+    { name: "바벨 힙 쓰러스트", tag: "복합 · 둔근" }
 ];
-
-// 전체 60종목 중 무게 기반 운동 이름 목록(중복 제거)
-const ALL_WEIGHTED_NAMES = Array.from(
-    new Set(
-        Object.values(RECOMMEND_EXERCISES)
-            .flat()
-            .filter((ex) => !ex.isBodyweight)
-            .map((ex) => ex.name)
-    )
-);
 
 function OneRmGoalModal({
     isOpen,
@@ -78,15 +65,15 @@ function OneRmGoalModal({
         const target = Number(target1RM);
 
         if (!exerciseName.trim()) {
-            setErrorMsg("종목을 선택하거나 입력해 주세요.");
+            setErrorMsg("종목을 선택하거나 직접 입력해 주세요.");
             return;
         }
         if (!base || base <= 0) {
-            setErrorMsg("기준 1RM을 계산하거나 직접 입력해 주세요.");
+            setErrorMsg("현재 1RM을 계산하거나 직접 입력해 주세요.");
             return;
         }
         if (!target || target <= base) {
-            setErrorMsg("목표 1RM은 기준 1RM보다 크게 설정해 주세요.");
+            setErrorMsg("목표 1RM은 현재 1RM보다 크게 설정해 주세요.");
             return;
         }
 
@@ -101,23 +88,26 @@ function OneRmGoalModal({
         onClose();
     };
 
-    const extraExercises = ALL_WEIGHTED_NAMES.filter(
-        (name) => !MAJOR_1RM_EXERCISES.some((m) => m.name === name)
-    );
-
     return (
         <div className="modal-overlay" onClick={onClose}>
             <div className="goal-modal" onClick={(e) => e.stopPropagation()}>
                 <div className="goal-modal-header">
                     <h2>1RM 목표 설정</h2>
-                    <button type="button" className="close-btn" onClick={onClose}>
+                    <button
+                        type="button"
+                        className="close-btn"
+                        onClick={onClose}
+                        aria-label="닫기"
+                    >
                         ✕
                     </button>
                 </div>
 
                 <form onSubmit={handleSubmit} className="goal-form">
                     <div className="form-group">
-                        <label htmlFor="goal-exercise-input">운동 종목 (클릭해 선택 또는 직접 입력)</label>
+                        <label htmlFor="goal-exercise-input">
+                            측정 종목 (핵심 복합관절 또는 직접 입력)
+                        </label>
                         <div className="combo-input-wrap">
                             <input
                                 id="goal-exercise-input"
@@ -128,7 +118,7 @@ function OneRmGoalModal({
                                     setExerciseName(e.target.value);
                                     setIsPickerOpen(true);
                                 }}
-                                placeholder="클릭해 3대·대표 종목 선택 또는 직접 입력"
+                                placeholder="3대 · 복합관절 선택 또는 직접 입력"
                                 autoComplete="off"
                             />
                             <button
@@ -143,8 +133,10 @@ function OneRmGoalModal({
 
                         {isPickerOpen && (
                             <div className="goal-dropdown-list" role="listbox">
-                                <div className="dropdown-section-label">3대 운동 & 대표 종목</div>
-                                {MAJOR_1RM_EXERCISES.map((item) => (
+                                <div className="dropdown-section-label">
+                                    핵심 복합관절 (1RM 측정 권장)
+                                </div>
+                                {CORE_1RM_EXERCISES.map((item) => (
                                     <button
                                         key={item.name}
                                         type="button"
@@ -155,20 +147,6 @@ function OneRmGoalModal({
                                     >
                                         <span>{item.name}</span>
                                         <span className="dropdown-tag">{item.tag}</span>
-                                    </button>
-                                ))}
-
-                                <div className="dropdown-section-label">기타 중량 종목</div>
-                                {extraExercises.map((name) => (
-                                    <button
-                                        key={name}
-                                        type="button"
-                                        className={`goal-dropdown-item ${
-                                            exerciseName === name ? "active" : ""
-                                        }`}
-                                        onClick={() => handleSelectExercise(name)}
-                                    >
-                                        <span>{name}</span>
                                     </button>
                                 ))}
                             </div>
@@ -186,6 +164,7 @@ function OneRmGoalModal({
                                 onChange={(e) => setCalcWeight(e.target.value)}
                                 placeholder="무게 (kg)"
                                 min="1"
+                                step="0.5"
                             />
                             <input
                                 type="number"
@@ -205,25 +184,30 @@ function OneRmGoalModal({
                         </div>
                     </div>
 
-                    <div className="goal-input-grid">
+                    {/* GoalTab의 3열 .goal-input-grid와 충돌 방지를 위해 전용 2열 클래스 사용 */}
+                    <div className="onerm-input-grid">
                         <div className="form-group">
-                            <label>현재 기준 1RM (kg)</label>
+                            <label htmlFor="onerm-base">현재 1RM (kg)</label>
                             <input
+                                id="onerm-base"
                                 type="number"
                                 value={base1RM}
                                 onChange={(e) => setBase1RM(e.target.value)}
-                                placeholder="직접 입력 또는 계산"
+                                placeholder="예: 65"
                                 min="1"
+                                step="0.5"
                             />
                         </div>
                         <div className="form-group">
-                            <label>목표 1RM (kg)</label>
+                            <label htmlFor="onerm-target">목표 1RM (kg)</label>
                             <input
+                                id="onerm-target"
                                 type="number"
                                 value={target1RM}
                                 onChange={(e) => setTarget1RM(e.target.value)}
                                 placeholder="예: 80"
                                 min="1"
+                                step="0.5"
                             />
                         </div>
                     </div>

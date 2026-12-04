@@ -1,4 +1,9 @@
 import { calculateOneRm, pctToIntensityScore } from "../utils/oneRm";
+import {
+    normalizeExerciseKey,
+    inferEmgRatioFromKeywords
+} from "../utils/textMatcher";
+import { getCardioIntensityLabel } from "../utils/calories";
 import { CHEST_EXERCISES } from "./exercises/chest";
 import { BACK_EXERCISES } from "./exercises/back";
 import { LEGS_EXERCISES } from "./exercises/legs";
@@ -14,6 +19,38 @@ export const WORKOUT_PARTS = [
     { id: "arms", label: "팔", defaultView: "front" },
     { id: "core", label: "복근", defaultView: "front" }
 ];
+
+// ACSM / RIR(실패 지점 근접도) 기반 3단계 체감 강도 정의
+export const RIR_LEVELS = [
+    {
+        id: "warmup",
+        label: "가볍게",
+        shortLabel: "웜업",
+        sub: "웜업 · 여유 있음 (RPE ≤6)",
+        effectiveWeight: 0.5,
+        stimulusPct: 45
+    },
+    {
+        id: "hard",
+        label: "적당히 힘듦",
+        shortLabel: "적당히",
+        sub: "1~3회 남김 (RIR 1~3)",
+        effectiveWeight: 1.0,
+        stimulusPct: 76
+    },
+    {
+        id: "failure",
+        label: "한계까지",
+        shortLabel: "한계",
+        sub: "더 못 듦 (RIR 0)",
+        effectiveWeight: 1.0,
+        stimulusPct: 96
+    }
+];
+
+export function getRirConfig(effortId) {
+    return RIR_LEVELS.find((item) => item.id === effortId) || RIR_LEVELS[1];
+}
 
 export const EQUIPMENT_FILTERS = [
     { id: "all", label: "전체" },
@@ -31,7 +68,6 @@ export const EQUIPMENT_LABELS = {
     bodyweight: "맨몸"
 };
 
-// 세부 근육 키 -> 한글 이름 (추천 탭 비율 표시용)
 export const MUSCLE_LABELS = {
     "chest-upper": "윗가슴",
     "chest-lower": "아랫가슴",
@@ -69,7 +105,6 @@ export const MUSCLE_LABELS = {
     "calves-soleus": "가자미근"
 };
 
-// 후면에 주로 보이는 세부 근육 키 목록 (운동 클릭 시 자동 시점 전환용)
 const BACK_VIEW_MUSCLES = new Set([
     "traps-upper",
     "traps-mid",
@@ -93,7 +128,6 @@ const BACK_VIEW_MUSCLES = new Set([
     "calves-soleus"
 ]);
 
-// 추천 탭에서 큰 부위만 눌렀을 때 전체를 빨갛게 표시하기 위한 정확한 세부 부위 매핑
 export const PART_TO_MUSCLES = {
     chest: ["chest-upper", "chest-lower"],
     back: [
@@ -140,11 +174,31 @@ export const RECOMMEND_EXERCISES = {
 };
 
 export function getPartLabel(partId) {
+    if (partId === "cardio") return "유산소";
     const found = WORKOUT_PARTS.find((item) => item.id === partId);
     return found ? found.label : "기타";
 }
 
 export function formatWorkoutDetail(item) {
+    if (item?.category === "cardio") {
+        const parts = [];
+        if (item.cardioType === "walk_run" && Number(item.speedKmh || 0) > 0) {
+            parts.push(`${item.speedKmh}km/h`);
+            if (Number(item.inclinePct || 0) > 0) {
+                parts.push(`경사 ${item.inclinePct}%`);
+            }
+        } else if (item.intensity) {
+            parts.push(`${getCardioIntensityLabel(item.intensity)} 강도`);
+        }
+        if (Number(item.durationMin || 0) > 0) {
+            parts.push(`${item.durationMin}분`);
+        }
+        if (Number(item.calories || 0) > 0) {
+            parts.push(`약 ${Math.round(Number(item.calories))} kcal`);
+        }
+        return parts.join(" · ") || "유산소 기록";
+    }
+
     const details = Array.isArray(item.setDetails) ? item.setDetails : [];
 
     if (details.length > 0) {
@@ -202,7 +256,6 @@ export function formatWorkoutDetail(item) {
     return `맨몸 x ${item.reps}회 x ${item.sets}세트`;
 }
 
-// 추천 탭 미리보기용: emgRatio(0~1)를 0~10 점수로 변환
 export function getPreviewMuscleIntensities(exercise) {
     if (!exercise?.emgRatio) return {};
     const result = {};
@@ -212,7 +265,6 @@ export function getPreviewMuscleIntensities(exercise) {
     return result;
 }
 
-// 추천 탭 비율 배지용: 활성도 높은 순 정렬된 주동근/협력근 배열 반환
 export function getSortedMuscleBreakdown(exercise) {
     if (!exercise?.emgRatio) return [];
     return Object.entries(exercise.emgRatio)
@@ -231,7 +283,6 @@ export function getSortedMuscleBreakdown(exercise) {
         .sort((a, b) => b.pct - a.pct);
 }
 
-// 특정 운동의 최고 주동근이 전면인지 후면인지 판별
 export function getPreferredViewForExercise(exercise) {
     const breakdown = getSortedMuscleBreakdown(exercise);
     if (breakdown.length === 0) return null;
@@ -239,72 +290,81 @@ export function getPreferredViewForExercise(exercise) {
     return BACK_VIEW_MUSCLES.has(topKey) ? "back" : "front";
 }
 
-// 기록 1개에서 해당 운동의 EMG 활성화 비율 객체 가져오기
+// 기록 1개에서 해당 운동의 EMG 활성화 비율 가져오기
+// 1) customEmgRatio -> 2) 정규화 종목 매칭 -> 3) 키워드 자동 추론 -> 4) 부위 기본값
 export function getEmgRatioForRecord(record) {
     if (record?.customEmgRatio && Object.keys(record.customEmgRatio).length > 0) {
         return record.customEmgRatio;
     }
+
     const allExercises = Object.values(RECOMMEND_EXERCISES).flat();
+    const recordKey = normalizeExerciseKey(record?.baseName || record?.name || "");
+
     const matched = allExercises.find(
-        (ex) => ex.name.trim() === (record.name || "").trim()
+        (ex) => normalizeExerciseKey(ex.name) === recordKey
     );
 
     if (matched?.emgRatio) {
         return matched.emgRatio;
     }
 
-    const fallback = {};
-    (PART_TO_MUSCLES[record.part] || []).forEach((m) => {
-        fallback[m] = 1.0;
-    });
-    return fallback;
+    return inferEmgRatioFromKeywords(record?.name || "", record?.part || "chest", PART_TO_MUSCLES);
 }
 
+// ACSM 기준 반영: %1RM 단독 평가 대신 실패 지점 근접도(RIR) + 세트 볼륨과 결합
 export function calculateRecordPrimaryPct(record, allRecords = [], goals = []) {
-    const name = (record.name || "").trim();
-    const weight = Number(record.weight || 0);
-    const reps = Math.max(1, Number(record.reps || 1));
-    const sets = Math.max(1, Number(record.sets || 1));
+    const rirCfg = getRirConfig(record?.effortLevel);
+    const sets = Math.max(1, Number(record?.sets || 1));
 
-    const sameExerciseRecords = allRecords.filter(
-        (r) => (r.name || "").trim() === name
-    );
+    // 사용자가 명시적으로 '여유·웜업'을 선택했다면 저자극 범위로 제한
+    if (rirCfg.id === "warmup") {
+        return Math.min(55, rirCfg.stimulusPct + (sets >= 3 ? 6 : 0));
+    }
 
-    // 1. 맨몸 운동: 역대 최대 반복 횟수(maxReps) = 100% 최고강도 기준
+    const recordKey = normalizeExerciseKey(record?.name || "");
+    const baseKey = normalizeExerciseKey(record?.baseName || "");
+    const weight = Number(record?.weight || 0);
+    const reps = Math.max(1, Number(record?.reps || 1));
+
+    const sameExerciseRecords = allRecords.filter((r) => {
+        const k = normalizeExerciseKey(r.name || "");
+        return k === recordKey || (baseKey && normalizeExerciseKey(r.baseName || "") === baseKey);
+    });
+
+    let loadBasedPct = 0;
+
     if (weight <= 0) {
         const maxReps = Math.max(
             reps,
             ...sameExerciseRecords.map((r) => Number(r.reps || 0))
         );
-        return maxReps > 0 ? (reps / maxReps) * 100 : 0;
-    }
+        loadBasedPct = maxReps > 0 ? (reps / maxReps) * 100 : 0;
+    } else {
+        const matchedGoal = goals.find((g) => {
+            const gKey = normalizeExerciseKey(g.exerciseName || g.name || "");
+            return (
+                Number(g.base1RM) > 0 &&
+                (gKey === recordKey || (baseKey && gKey === baseKey) || gKey.includes(baseKey || "___"))
+            );
+        });
 
-    // 2. 등록된 1RM 목표(base1RM)가 있는 경우
-    const matchedGoal = goals.find(
-        (g) => (g.exerciseName || "").trim() === name && Number(g.base1RM) > 0
-    );
-    if (matchedGoal) {
-        return (weight / Number(matchedGoal.base1RM)) * 100;
-    }
-
-    // 3. 1RM 미등록 중량 운동: 역대 최고 무게 기록 기준 Epley 추정 1RM + 세트 피로도 보정
-    let maxWeightRecord = record;
-    sameExerciseRecords.forEach((r) => {
-        if (Number(r.weight || 0) > Number(maxWeightRecord.weight || 0)) {
-            maxWeightRecord = r;
+        if (matchedGoal) {
+            loadBasedPct = (weight / Number(matchedGoal.base1RM)) * 100;
+        } else {
+            let maxEst1RM = calculateOneRm(weight, reps);
+            sameExerciseRecords.forEach((r) => {
+                const est = calculateOneRm(r.weight, r.reps);
+                if (est > maxEst1RM) maxEst1RM = est;
+            });
+            loadBasedPct = maxEst1RM > 0 ? (weight / maxEst1RM) * 100 : 0;
         }
-    });
+    }
 
-    const ref1RM = calculateOneRm(
-        maxWeightRecord.weight,
-        maxWeightRecord.reps
-    );
-    if (ref1RM <= 0) return 0;
+    // 저중량 고반복이더라도 RIR(실패 지점 근접도)가 높으면 고자극으로 인정
+    const setBonus = sets >= 4 ? 8 : sets === 3 ? 4 : 0;
+    const rirBasedPct = Math.min(100, rirCfg.stimulusPct + setBonus);
 
-    const basePct = (weight / ref1RM) * 100;
-    const setBonus = sets >= 5 ? 8 : sets === 4 ? 4 : 0;
-
-    return Math.min(100, basePct + setBonus);
+    return Math.min(100, Math.max(loadBasedPct + (sets >= 4 ? 4 : 0), rirBasedPct));
 }
 
 export function calculateDailyMuscleIntensities(
@@ -313,10 +373,14 @@ export function calculateDailyMuscleIntensities(
     goals = []
 ) {
     const muscleMaxPct = {};
+    const muscleSetAccum = {};
 
     targetRecords.forEach((record) => {
+        if (record?.category === "cardio") return;
         const primaryPct = calculateRecordPrimaryPct(record, allRecords, goals);
         const emgRatios = getEmgRatioForRecord(record);
+        const rirCfg = getRirConfig(record?.effortLevel);
+        const effectiveSets = Number(record?.sets || 1) * rirCfg.effectiveWeight;
 
         Object.entries(emgRatios).forEach(([muscleKey, ratio]) => {
             const effectivePct = primaryPct * ratio;
@@ -324,12 +388,17 @@ export function calculateDailyMuscleIntensities(
                 muscleMaxPct[muscleKey] || 0,
                 effectivePct
             );
+            muscleSetAccum[muscleKey] =
+                (muscleSetAccum[muscleKey] || 0) + effectiveSets * ratio;
         });
     });
 
     const intensities = {};
     Object.entries(muscleMaxPct).forEach(([muscleKey, pct]) => {
-        const score = pctToIntensityScore(pct);
+        // 같은 근육에 유효 세트가 6세트 이상 누적되면 근피로/자극 보너스 적용
+        const accumSets = muscleSetAccum[muscleKey] || 0;
+        const volumeBonus = accumSets >= 6 ? 8 : accumSets >= 3 ? 4 : 0;
+        const score = pctToIntensityScore(Math.min(100, pct + volumeBonus));
         if (score > 0) {
             intensities[muscleKey] = score;
         }

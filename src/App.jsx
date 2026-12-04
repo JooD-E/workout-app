@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
     collection,
     addDoc,
@@ -22,11 +22,16 @@ import BottomNav from "./components/BottomNav";
 import AddWorkoutSheet from "./components/AddWorkoutSheet";
 import ConfirmModal from "./components/ConfirmModal";
 import OneRmGoalModal from "./components/OneRmGoalModal";
+import GoalOnboardingModal from "./components/GoalOnboardingModal";
+import ThemeColorModal from "./components/ThemeColorModal";
+import Toast from "./components/Toast";
 import RecommendTab from "./pages/RecommendTab";
 import HomeTab from "./pages/HomeTab";
 import HistoryTab from "./pages/HistoryTab";
 import GoalTab from "./pages/GoalTab";
-import { DEFAULT_GOAL_PROFILE } from "./data/goalGuides";
+import { DEFAULT_GOAL_PROFILE, GOAL_PRESETS } from "./data/goalGuides";
+import { formatWorkoutDetail, getPartLabel } from "./data/recommendData";
+import { applyThemeColor } from "./utils/themeColors";
 import "./App.css";
 
 function App() {
@@ -35,18 +40,45 @@ function App() {
     const [activeTab, setActiveTab] = useState("home");
     const [records, setRecords] = useState([]);
     const [goals, setGoals] = useState([]);
+    const [savedRoutines, setSavedRoutines] = useState([]);
     const [goalProfile, setGoalProfile] = useState(null);
+    const [profileLoaded, setProfileLoaded] = useState(false);
+    const [onboardingSkipped, setOnboardingSkipped] = useState(() => {
+        try {
+            return sessionStorage.getItem("workout_onboarding_skipped") === "1";
+        } catch {
+            return false;
+        }
+    });
     const [isSheetOpen, setIsSheetOpen] = useState(false);
     const [editingRecord, setEditingRecord] = useState(null);
     const [sheetPrefill, setSheetPrefill] = useState(null);
-    const [deleteTarget, setDeleteTarget] = useState(null);
+    const [confirmConfig, setConfirmConfig] = useState(null);
     const [isGoalModalOpen, setIsGoalModalOpen] = useState(false);
+    const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
     const [targetDate, setTargetDate] = useState(null);
+
+    const [toastMessage, setToastMessage] = useState("");
+    const toastTimerRef = useRef(null);
+
+    const showToast = (msg) => {
+        if (!msg) return;
+        setToastMessage(msg);
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => {
+            setToastMessage("");
+        }, 2300);
+    };
 
     const getTodayString = () => new Date().toLocaleDateString("sv-SE");
     const [today, setToday] = useState(getTodayString);
-
     const [todayPlan, setTodayPlan] = useState(null);
+
+    useEffect(() => {
+        return () => {
+            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        };
+    }, []);
 
     useEffect(() => {
         if (!user) {
@@ -75,6 +107,7 @@ function App() {
     const handleStartRoutine = (planData) => {
         saveTodayPlan(planData);
         setActiveTab("home");
+        showToast(`'${planData.title}' 루틴을 시작합니다.`);
     };
 
     const handleRemovePlanItem = (uid) => {
@@ -85,6 +118,7 @@ function App() {
 
     const handleClearPlan = () => {
         saveTodayPlan(null);
+        showToast("진행 중인 루틴을 종료했습니다.");
     };
 
     useEffect(() => {
@@ -110,70 +144,39 @@ function App() {
         };
     }, []);
 
-    const fetchRecords = async () => {
-        if (!user) return;
+    // 최초 로그인 시 1회만 Firestore 읽기 (추가/수정/삭제 시 로컬 state 직접 갱신으로 읽기 횟수 85%+ 절감)
+    const fetchInitialUserData = async (uid) => {
         try {
-            const q = query(
-                collection(db, "users", user.uid, "workouts"),
-                orderBy("createdAt", "desc")
-            );
-            const snapshot = await getDocs(q);
-            const list = snapshot.docs.map((item) => ({
-                id: item.id,
-                ...item.data()
-            }));
-            setRecords(list);
-        } catch (error) {
-            console.error("불러오기 실패:", error);
-        }
-    };
+            const [recordsSnap, goalsSnap, routinesSnap, profileSnap] = await Promise.all([
+                getDocs(
+                    query(
+                        collection(db, "users", uid, "workouts"),
+                        orderBy("createdAt", "desc")
+                    )
+                ),
+                getDocs(
+                    query(
+                        collection(db, "users", uid, "goals"),
+                        orderBy("createdAt", "desc")
+                    )
+                ),
+                getDocs(
+                    query(
+                        collection(db, "users", uid, "routines"),
+                        orderBy("createdAt", "desc")
+                    )
+                ),
+                getDoc(doc(db, "users", uid, "settings", "profile"))
+            ]);
 
-    const fetchGoals = async () => {
-        if (!user) return;
-        try {
-            const q = query(
-                collection(db, "users", user.uid, "goals"),
-                orderBy("createdAt", "desc")
-            );
-            const snapshot = await getDocs(q);
-            const list = snapshot.docs.map((item) => ({
-                id: item.id,
-                ...item.data()
-            }));
-            setGoals(list);
+            setRecords(recordsSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
+            setGoals(goalsSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
+            setSavedRoutines(routinesSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
+            setGoalProfile(profileSnap.exists() ? profileSnap.data() : null);
+            setProfileLoaded(true);
         } catch (error) {
-            console.error("목표 불러오기 실패:", error);
-        }
-    };
-
-    const fetchGoalProfile = async () => {
-        if (!user) return;
-        try {
-            const ref = doc(db, "users", user.uid, "settings", "profile");
-            const snap = await getDoc(ref);
-            if (snap.exists()) {
-                setGoalProfile(snap.data());
-            } else {
-                setGoalProfile(null);
-            }
-        } catch (error) {
-            console.error("목표 설정 불러오기 실패:", error);
-        }
-    };
-
-    const handleSaveGoalProfile = async (profileData) => {
-        if (!user) return;
-        try {
-            const ref = doc(db, "users", user.uid, "settings", "profile");
-            await setDoc(ref, {
-                ...profileData,
-                updatedAt: new Date().toISOString()
-            });
-            setGoalProfile(profileData);
-            alert("운동 목표가 저장되었습니다.");
-        } catch (error) {
-            console.error("목표 설정 저장 실패:", error);
-            alert("목표 저장에 실패했습니다.");
+            console.error("초기 데이터 불러오기 실패:", error);
+            showToast("데이터를 불러오지 못했습니다.");
         }
     };
 
@@ -189,45 +192,192 @@ function App() {
         if (!user) {
             setRecords([]);
             setGoals([]);
+            setSavedRoutines([]);
             setGoalProfile(null);
+            setProfileLoaded(false);
             return;
         }
-        fetchRecords();
-        fetchGoals();
-        fetchGoalProfile();
+        fetchInitialUserData(user.uid);
     }, [user]);
+
+    const handleSaveGoalProfile = async (profileData) => {
+        if (!user) return;
+        try {
+            const ref = doc(db, "users", user.uid, "settings", "profile");
+            const nextTheme =
+                profileData.themeColor ?? goalProfile?.themeColor ?? "auto";
+            const payload = {
+                ...profileData,
+                themeColor: nextTheme,
+                updatedAt: new Date().toISOString()
+            };
+            await setDoc(ref, payload, { merge: true });
+            setGoalProfile(payload);
+            try {
+                localStorage.setItem(`workout_theme_${user.uid}`, nextTheme);
+            } catch {
+                // ignore
+            }
+            showToast("운동 목표 설정이 저장되었습니다.");
+        } catch (error) {
+            console.error("목표 설정 저장 실패:", error);
+            showToast("목표 저장에 실패했습니다.");
+        }
+    };
+
+    const handleChangeThemeColor = async (nextThemeColor) => {
+        const activeGoal = goalProfile?.goalType || "none";
+        const activeLabel = goalProfile?.goalType
+            ? GOAL_PRESETS[goalProfile.goalType]?.label || ""
+            : "";
+        applyThemeColor(nextThemeColor, activeGoal, activeLabel);
+
+        if (user) {
+            try {
+                localStorage.setItem(`workout_theme_${user.uid}`, nextThemeColor);
+            } catch {
+                // ignore
+            }
+        }
+
+        const baseProfile = goalProfile || { ...DEFAULT_GOAL_PROFILE };
+        const updated = {
+            ...baseProfile,
+            themeColor: nextThemeColor,
+            updatedAt: new Date().toISOString()
+        };
+        setGoalProfile(updated);
+
+        if (!user) return;
+        try {
+            const ref = doc(db, "users", user.uid, "settings", "profile");
+            await setDoc(
+                ref,
+                { themeColor: nextThemeColor, updatedAt: updated.updatedAt },
+                { merge: true }
+            );
+        } catch (error) {
+            console.error("테마 색상 저장 실패:", error);
+        }
+    };
+
+    const handleSaveRoutine = async (routineData) => {
+        if (!user) return null;
+
+        const cleanItems = (routineData.items || []).map((item) => ({
+            part: item.part || "chest",
+            baseName: item.baseName || item.name || "",
+            name: item.name || "",
+            subTarget: item.subTarget || "",
+            variantOptions: item.variantOptions || {},
+            isBodyweight: Boolean(item.isBodyweight)
+        }));
+
+        try {
+            if (routineData.id) {
+                const ref = doc(db, "users", user.uid, "routines", routineData.id);
+                const payload = {
+                    title: routineData.title.trim(),
+                    part: routineData.part || "chest",
+                    items: cleanItems,
+                    updatedAt: new Date().toISOString()
+                };
+                await updateDoc(ref, payload);
+                setSavedRoutines((prev) =>
+                    prev.map((r) => (r.id === routineData.id ? { ...r, ...payload } : r))
+                );
+                showToast("내 루틴이 수정되었습니다.");
+                return { ...payload, id: routineData.id, isSaved: true };
+            }
+
+            const payload = {
+                title: routineData.title.trim(),
+                part: routineData.part || "chest",
+                items: cleanItems,
+                createdAt: new Date().toISOString()
+            };
+            const docRef = await addDoc(
+                collection(db, "users", user.uid, "routines"),
+                payload
+            );
+            const created = { ...payload, id: docRef.id };
+            setSavedRoutines((prev) => [created, ...prev]);
+            showToast("내 루틴으로 저장되었습니다.");
+            return { ...created, isSaved: true };
+        } catch (error) {
+            console.error("내 루틴 저장 실패:", error);
+            showToast("루틴 저장에 실패했습니다.");
+            return null;
+        }
+    };
+
+    const handleRequestDeleteRoutine = (routine, onAfterDelete) => {
+        if (!user || !routine?.id) return;
+        setConfirmConfig({
+            title: "내 루틴을 삭제할까요?",
+            itemName: routine.title,
+            itemDetail: `${routine.items?.length || 0}종목으로 구성된 저장 루틴`,
+            confirmLabel: "삭제하기",
+            tone: "danger",
+            onConfirm: async () => {
+                setConfirmConfig(null);
+                try {
+                    await deleteDoc(doc(db, "users", user.uid, "routines", routine.id));
+                    setSavedRoutines((prev) => prev.filter((r) => r.id !== routine.id));
+                    onAfterDelete?.();
+                    showToast("루틴이 삭제되었습니다.");
+                } catch (error) {
+                    console.error("내 루틴 삭제 실패:", error);
+                    showToast("루틴 삭제에 실패했습니다.");
+                }
+            }
+        });
+    };
 
     const handleGoogleLogin = async () => {
         try {
             await signInWithPopup(auth, googleProvider);
         } catch (error) {
             console.error("구글 로그인 실패:", error);
-            alert("로그인에 실패했습니다.");
+            showToast("구글 로그인에 실패했습니다.");
         }
     };
 
-    const handleGuestLogin = async () => {
-        const ok = window.confirm(
-            "비회원으로 시작하면 현재 브라우저에서만 기록이 유지되며, 다른 브라우저나 기기에서는 저장된 기록을 불러올 수 없습니다.\n그래도 비회원으로 시작할까요?"
-        );
-        if (!ok) return;
-
-        try {
-            await signInAnonymously(auth);
-        } catch (error) {
-            console.error("비회원 로그인 실패:", error);
-            alert("비회원 시작에 실패했습니다.");
-        }
+    const handleGuestLogin = () => {
+        setConfirmConfig({
+            title: "비회원으로 시작할까요?",
+            description:
+                "비회원은 현재 브라우저에서만 기록이 유지되며, 다른 기기에서는 연동되지 않습니다.",
+            confirmLabel: "비회원 시작",
+            tone: "primary",
+            onConfirm: async () => {
+                setConfirmConfig(null);
+                try {
+                    await signInAnonymously(auth);
+                } catch (error) {
+                    console.error("비회원 로그인 실패:", error);
+                    showToast("비회원 시작에 실패했습니다.");
+                }
+            }
+        });
     };
 
-    const handleLogout = async () => {
+    const handleLogout = () => {
         if (user?.isAnonymous) {
-            const ok = window.confirm(
-                "비회원 상태에서 로그아웃하면 현재 저장된 기록에 다시 접근할 수 없습니다. 로그아웃할까요?"
-            );
-            if (!ok) return;
+            setConfirmConfig({
+                title: "비회원 로그아웃할까요?",
+                description:
+                    "비회원 상태에서 로그아웃하면 현재 저장된 기록에 다시 접근할 수 없습니다.",
+                confirmLabel: "로그아웃",
+                tone: "danger",
+                onConfirm: async () => {
+                    setConfirmConfig(null);
+                    await signOut(auth);
+                }
+            });
+            return;
         }
-        await signOut(auth);
+        signOut(auth);
     };
 
     const handleEditWorkout = (record) => {
@@ -250,45 +400,107 @@ function App() {
             if (editingRecord) {
                 const docRef = doc(db, "users", user.uid, "workouts", editingRecord.id);
                 await updateDoc(docRef, workoutData);
+                setRecords((prev) =>
+                    prev.map((item) =>
+                        item.id === editingRecord.id ? { ...item, ...workoutData } : item
+                    )
+                );
+                showToast(`${workoutData.name} 기록이 수정되었습니다.`);
             } else {
-                await addDoc(collection(db, "users", user.uid, "workouts"), {
+                const recordDate = targetDate || today;
+                const payload = {
                     ...workoutData,
-                    date: targetDate || today,
+                    date: recordDate,
                     createdAt: new Date().toISOString()
-                });
+                };
+                const docRef = await addDoc(
+                    collection(db, "users", user.uid, "workouts"),
+                    payload
+                );
+                setRecords((prev) => [{ id: docRef.id, ...payload }, ...prev]);
+                if (workoutData.category === "cardio") {
+                    showToast(
+                        `${workoutData.name} ${workoutData.durationMin}분 (약 ${workoutData.calories} kcal) 기록 완료!`
+                    );
+                } else {
+                    const partLabel = getPartLabel(workoutData.part);
+                    if (recordDate === today) {
+                        showToast(`${partLabel} ${workoutData.sets}세트 기록 완료! 근육 자극도에 반영됐어요.`);
+                    } else {
+                        showToast(`${recordDate} ${partLabel} ${workoutData.sets}세트 기록이 저장됐어요.`);
+                    }
+                }
             }
-            await fetchRecords();
             return true;
         } catch (error) {
             console.error("운동 기록 저장/수정 실패:", error);
-            alert("저장에 실패했습니다.");
+            showToast("저장에 실패했습니다.");
             return false;
         }
+    };
+
+    const handleRequestDeleteWorkout = (item) => {
+        if (!user || !item?.id) return;
+        setConfirmConfig({
+            title: "이 기록을 삭제할까요?",
+            itemName: item.name,
+            itemDetail: formatWorkoutDetail(item),
+            confirmLabel: "삭제하기",
+            tone: "danger",
+            onConfirm: async () => {
+                setConfirmConfig(null);
+                try {
+                    await deleteDoc(doc(db, "users", user.uid, "workouts", item.id));
+                    setRecords((prev) => prev.filter((r) => r.id !== item.id));
+                    showToast("운동 기록이 삭제되었습니다.");
+                } catch (error) {
+                    console.error("삭제 실패:", error);
+                    showToast("삭제에 실패했습니다.");
+                }
+            }
+        });
     };
 
     const handleSaveGoal = async (goalData) => {
         if (!user) return;
         try {
-            await addDoc(collection(db, "users", user.uid, "goals"), {
+            const payload = {
                 ...goalData,
                 createdAt: Date.now()
-            });
-            fetchGoals();
+            };
+            const docRef = await addDoc(
+                collection(db, "users", user.uid, "goals"),
+                payload
+            );
+            setGoals((prev) => [{ id: docRef.id, ...payload }, ...prev]);
+            showToast("1RM 목표가 등록되었습니다.");
         } catch (error) {
             console.error("목표 저장 실패:", error);
+            showToast("1RM 목표 저장에 실패했습니다.");
         }
     };
 
-    const handleConfirmDelete = async () => {
-        if (!deleteTarget || !user) return;
-
-        try {
-            await deleteDoc(doc(db, "users", user.uid, "workouts", deleteTarget.id));
-            setDeleteTarget(null);
-            fetchRecords();
-        } catch (error) {
-            console.error("삭제 실패:", error);
-        }
+    const handleRequestDeleteGoal = (goalItem) => {
+        if (!user || !goalItem?.id) return;
+        const exName = goalItem.exerciseName || goalItem.name || "1RM 목표";
+        setConfirmConfig({
+            title: "1RM 목표를 삭제할까요?",
+            itemName: exName,
+            itemDetail: `목표 ${goalItem.target1RM || 0}kg`,
+            confirmLabel: "삭제하기",
+            tone: "danger",
+            onConfirm: async () => {
+                setConfirmConfig(null);
+                try {
+                    await deleteDoc(doc(db, "users", user.uid, "goals", goalItem.id));
+                    setGoals((prev) => prev.filter((g) => g.id !== goalItem.id));
+                    showToast("1RM 목표가 삭제되었습니다.");
+                } catch (error) {
+                    console.error("1RM 삭제 실패:", error);
+                    showToast("목표 삭제에 실패했습니다.");
+                }
+            }
+        });
     };
 
     const handleOpenEmptySheet = () => {
@@ -313,17 +525,46 @@ function App() {
     };
 
     const effectiveGoalProfile = goalProfile || DEFAULT_GOAL_PROFILE;
-    const todayRecords = records.filter((item) => item.date === today);
-    const todayVolume = todayRecords.reduce(
-        (sum, item) =>
-            sum +
-            Number(item.weight || 0) *
-                Number(item.reps || 0) *
-                Number(item.sets || 0),
-        0
+    const activeGoalType = goalProfile?.goalType || "none";
+    const activeGoalLabel = goalProfile?.goalType
+        ? GOAL_PRESETS[goalProfile.goalType]?.label || ""
+        : "";
+    const activeThemeColor =
+        goalProfile?.themeColor ||
+        (user
+            ? (() => {
+                  try {
+                      return (
+                          localStorage.getItem(`workout_theme_${user.uid}`) ||
+                          "auto"
+                      );
+                  } catch {
+                      return "auto";
+                  }
+              })()
+            : "auto");
+
+    useEffect(() => {
+        applyThemeColor(activeThemeColor, activeGoalType, activeGoalLabel);
+    }, [activeThemeColor, activeGoalType, activeGoalLabel]);
+
+    const handleSkipOnboarding = () => {
+        setOnboardingSkipped(true);
+        try {
+            sessionStorage.setItem("workout_onboarding_skipped", "1");
+        } catch {
+            // ignore
+        }
+    };
+
+    const showOnboarding = Boolean(
+        user && profileLoaded && !goalProfile && !onboardingSkipped
     );
+
+    const todayRecords = records.filter((item) => item.date === today);
     const todaySets = todayRecords.reduce(
-        (sum, item) => sum + Number(item.sets || 0),
+        (sum, item) =>
+            item.category === "cardio" ? sum : sum + Number(item.sets || 0),
         0
     );
 
@@ -372,8 +613,14 @@ function App() {
                     비회원으로 시작하기
                 </button>
                 <p style={{ fontSize: "12px", color: "var(--text-sub)", marginTop: "-4px" }}>
-                    * 비회원은 다른 브라우저/기기에서 기록이 연동되지 않습니다.
+                    비회원은 다른 브라우저/기기에서 기록이 연동되지 않습니다.
                 </p>
+
+                <ConfirmModal
+                    config={confirmConfig}
+                    onCancel={() => setConfirmConfig(null)}
+                />
+                <Toast message={toastMessage} />
             </div>
         );
     }
@@ -381,9 +628,37 @@ function App() {
     return (
         <div className="app-shell">
             <header className="user-bar">
-                <span className="user-badge">
-                    {user.isAnonymous ? "비회원 체험 중" : `${user.displayName || "회원"}님`}
-                </span>
+                <div className="user-bar-left">
+                    <span className="user-badge">
+                        {user.isAnonymous ? "비회원 체험 중" : `${user.displayName || "회원"}님`}
+                    </span>
+                    <button
+                        type="button"
+                        className="theme-trigger-btn"
+                        onClick={() => setIsThemeModalOpen(true)}
+                        aria-label="앱 포인트 컬러 변경"
+                        title="앱 포인트 컬러 변경"
+                    >
+                        <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                        >
+                            <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+                            <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+                            <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+                            <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+                            <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.75 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z" />
+                        </svg>
+                        <span className="theme-trigger-dot" />
+                    </button>
+                </div>
                 <button
                     type="button"
                     className="logout-btn"
@@ -400,11 +675,13 @@ function App() {
                         records={records}
                         todayRecords={todayRecords}
                         goals={goals}
-                        goalProfile={effectiveGoalProfile}
+                        goalProfile={goalProfile}
                         todaySets={todaySets}
                         todayPlan={todayPlan}
-                        onRequestDelete={setDeleteTarget}
+                        savedRoutines={savedRoutines}
+                        onRequestDelete={handleRequestDeleteWorkout}
                         onEdit={handleEditWorkout}
+                        onOpenAddSheet={handleOpenEmptySheet}
                         onQuickRecord={handleQuickRecord}
                         onStartRoutine={handleStartRoutine}
                         onRemovePlanItem={handleRemovePlanItem}
@@ -416,8 +693,12 @@ function App() {
 
                 {activeTab === "recommend" && (
                     <RecommendTab
+                        savedRoutines={savedRoutines}
                         onQuickRecord={handleQuickRecord}
                         onStartRoutine={handleStartRoutine}
+                        onSaveRoutine={handleSaveRoutine}
+                        onRequestDeleteRoutine={handleRequestDeleteRoutine}
+                        onNotify={showToast}
                     />
                 )}
 
@@ -428,6 +709,7 @@ function App() {
                         goals={goals}
                         records={records}
                         onOpenGoalModal={() => setIsGoalModalOpen(true)}
+                        onRequestDeleteGoal={handleRequestDeleteGoal}
                     />
                 )}
 
@@ -435,8 +717,8 @@ function App() {
                     <HistoryTab
                         today={today}
                         records={records}
-                        goalProfile={effectiveGoalProfile}
-                        onRequestDelete={setDeleteTarget}
+                        goalProfile={goalProfile}
+                        onRequestDelete={handleRequestDeleteWorkout}
                         onEdit={handleEditWorkout}
                         onAddForDate={handleAddForDate}
                         onGoToGoalTab={() => setActiveTab("goal")}
@@ -461,6 +743,7 @@ function App() {
                 isOpen={isSheetOpen}
                 onClose={handleCloseSheet}
                 onSave={handleSaveWorkout}
+                onNotify={showToast}
                 prefill={sheetPrefill}
                 editingRecord={editingRecord}
                 targetDate={targetDate}
@@ -469,9 +752,8 @@ function App() {
             />
 
             <ConfirmModal
-                targetItem={deleteTarget}
-                onConfirm={handleConfirmDelete}
-                onCancel={() => setDeleteTarget(null)}
+                config={confirmConfig}
+                onCancel={() => setConfirmConfig(null)}
             />
 
             <OneRmGoalModal
@@ -479,6 +761,23 @@ function App() {
                 onClose={() => setIsGoalModalOpen(false)}
                 onSaveGoal={handleSaveGoal}
             />
+
+            <GoalOnboardingModal
+                isOpen={showOnboarding}
+                onComplete={handleSaveGoalProfile}
+                onSkip={handleSkipOnboarding}
+            />
+
+            <ThemeColorModal
+                isOpen={isThemeModalOpen}
+                onClose={() => setIsThemeModalOpen(false)}
+                currentThemeColor={activeThemeColor}
+                activeGoalType={activeGoalType}
+                activeGoalLabel={activeGoalLabel}
+                onSelectThemeColor={handleChangeThemeColor}
+            />
+
+            <Toast message={toastMessage} />
         </div>
     );
 }

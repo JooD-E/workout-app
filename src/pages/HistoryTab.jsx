@@ -1,5 +1,12 @@
-import { useState } from "react";
-import { getPartLabel, formatWorkoutDetail } from "../data/recommendData";
+import { useState, useMemo } from "react";
+import {
+    getPartLabel,
+    formatWorkoutDetail,
+    getRirConfig
+} from "../data/recommendData";
+import { calcRecordVolume, getPrRecordIds } from "../utils/workoutAnalytics";
+import { calcDailyCalorieSummary } from "../utils/calories";
+import GrowthChartCard from "../components/GrowthChartCard";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -18,11 +25,14 @@ function HistoryTab({
     onAddForDate,
     onGoToGoalTab
 }) {
+    const [viewMode, setViewMode] = useState("calendar");
     const [selectedDate, setSelectedDate] = useState(today);
     const [currentMonth, setCurrentMonth] = useState(() => {
         const [y, m] = today.split("-").map(Number);
         return new Date(y, m - 1, 1);
     });
+
+    const prIds = useMemo(() => getPrRecordIds(records), [records]);
 
     const year = currentMonth.getFullYear();
     const month = currentMonth.getMonth();
@@ -46,16 +56,17 @@ function HistoryTab({
         (item) => item.date === selectedDate
     );
     const selectedVolume = selectedRecords.reduce(
-        (sum, item) =>
-            sum +
-            Number(item.weight || 0) *
-                Number(item.reps || 0) *
-                Number(item.sets || 0),
+        (sum, item) => sum + calcRecordVolume(item),
         0
     );
     const selectedSets = selectedRecords.reduce(
-        (sum, item) => sum + Number(item.sets || 0),
+        (sum, item) =>
+            item.category === "cardio" ? sum : sum + Number(item.sets || 0),
         0
+    );
+    const selectedCalories = calcDailyCalorieSummary(
+        selectedRecords,
+        goalProfile
     );
     const selectedParts = [
         ...new Set(selectedRecords.map((item) => item.part).filter(Boolean))
@@ -74,7 +85,7 @@ function HistoryTab({
 
     const [ty, tm, td] = today.split("-").map(Number);
     const todayDateObj = new Date(ty, tm - 1, td);
-    const dayOfWeek = todayDateObj.getDay(); // 0(일) ~ 6(토)
+    const dayOfWeek = todayDateObj.getDay();
     const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
 
     const weekDays = weekLabels.map((label, idx) => {
@@ -101,216 +112,290 @@ function HistoryTab({
     return (
         <div className="history-page">
             <header className="app-header">
-                <span className="header-date">WORKOUT LOG</span>
-                <h1>운동 히스토리</h1>
-            </header>
-
-            <section className="weekly-card">
-                <div className="progress-header">
-                    <span className="weekly-title">이번 주 운동 달성도</span>
-                    {goalProfile ? (
-                        <strong>
-                            {weeklyDoneDays} / {weeklyTargetDays}회 ({weeklyProgress}%)
-                        </strong>
-                    ) : (
-                        <strong>이번 주 {weeklyDoneDays}일 운동</strong>
-                    )}
-                </div>
-
-                <div className="week-day-row">
-                    {weekDays.map((day) => (
-                        <div
-                            key={day.dateStr}
-                            className={`week-day-chip ${day.hasWorkout ? "done" : ""} ${day.isToday ? "is-today" : ""}`}
-                        >
-                            <span>{day.label}</span>
-                            <div className="week-day-dot" />
-                        </div>
-                    ))}
-                </div>
-
-                {goalProfile ? (
-                    <div className="progress-track">
-                        <div
-                            className="progress-fill"
-                            style={{ width: `${weeklyProgress}%` }}
-                        />
+                <div className="header-top-row">
+                    <div>
+                        <span className="header-date">WORKOUT LOG</span>
+                        <h1>운동 히스토리</h1>
                     </div>
-                ) : (
-                    <div className="goal-empty-banner">
-                        <p>주간 목표 횟수를 설정하면 달성률을 계산해 드립니다.</p>
+                    <div className="mode-switch" role="tablist" aria-label="기록 보기 전환">
                         <button
                             type="button"
-                            className="go-goal-btn"
-                            onClick={onGoToGoalTab}
+                            className={`mode-switch-btn ${viewMode === "calendar" ? "active" : ""}`}
+                            onClick={() => setViewMode("calendar")}
                         >
-                            주간 목표 설정하기 →
+                            캘린더
+                        </button>
+                        <button
+                            type="button"
+                            className={`mode-switch-btn ${viewMode === "growth" ? "active" : ""}`}
+                            onClick={() => setViewMode("growth")}
+                        >
+                            성장 그래프
                         </button>
                     </div>
-                )}
-            </section>
-
-            <section className="calendar-card">
-                <div className="calendar-header">
-                    <button
-                        type="button"
-                        className="month-nav-btn"
-                        onClick={handlePrevMonth}
-                        aria-label="이전 달"
-                    >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M15 18l-6-6 6-6" />
-                        </svg>
-                    </button>
-
-                    <div className="calendar-title-group">
-                        <h2>
-                            {year}년 {month + 1}월
-                        </h2>
-                        <span className="month-count-text">
-                            이번 달 {monthlyWorkoutDays}일 운동
-                        </span>
-                    </div>
-
-                    <button
-                        type="button"
-                        className="month-nav-btn"
-                        onClick={handleNextMonth}
-                        aria-label="다음 달"
-                    >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M9 18l6-6-6-6" />
-                        </svg>
-                    </button>
                 </div>
+            </header>
 
-                <div className="calendar-weekdays">
-                    {WEEKDAYS.map((dayName) => (
-                        <span key={dayName}>{dayName}</span>
-                    ))}
-                </div>
-
-                <div className="calendar-grid">
-                    {calendarCells.map((day, index) => {
-                        if (!day) {
-                            return (
-                                <div
-                                    key={`empty-${index}`}
-                                    className="calendar-cell empty"
-                                />
-                            );
-                        }
-
-                        const dateKey = formatDateKey(year, month, day);
-                        const hasWorkout = workoutDateSet.has(dateKey);
-                        const isSelected = dateKey === selectedDate;
-                        const isToday = dateKey === today;
-
-                        return (
-                            <button
-                                key={dateKey}
-                                type="button"
-                                className={`calendar-cell ${
-                                    isSelected ? "selected" : ""
-                                } ${isToday ? "today" : ""}`}
-                                onClick={() => setSelectedDate(dateKey)}
-                            >
-                                <span className="day-number">{day}</span>
-                                <span
-                                    className={`workout-dot ${
-                                        hasWorkout ? "visible" : ""
-                                    }`}
-                                />
-                            </button>
-                        );
-                    })}
-                </div>
-            </section>
-
-            <section className="history-detail-section">
-                <div className="section-title-row">
-                    <h2>{selectedDate} 운동 기록</h2>
-                    <button 
-                        type="button"
-                        className="add-date-btn"
-                        onClick={() => onAddForDate(selectedDate)}
-                    > + 기록 추가
-                    </button>
-                    <span className="count-badge">
-                        {selectedRecords.length}개
-                    </span>
-                </div>
-
-                {selectedRecords.length === 0 ? (
-                    <div className="empty-box">
-                        <p>이 날은 저장된 운동 기록이 없습니다.</p>
-                        <span>달력에서 점이 찍힌 날짜를 눌러 확인해 보세요.</span>
-                    </div>
-                ) : (
-                    <>
-                        <div className="day-summary-bar">
-                            <div className="day-summary-stats">
-                                <span>
-                                    총 볼륨{" "}
-                                    <strong>
-                                        {selectedVolume.toLocaleString()}kg
-                                    </strong>
-                                </span>
-                                <span>
-                                    총 세트 <strong>{selectedSets}세트</strong>
-                                </span>
-                            </div>
-                            <div className="active-part-tags">
-                                {selectedParts.map((partId) => (
-                                    <span key={partId} className="part-badge">
-                                        {getPartLabel(partId)}
-                                    </span>
-                                ))}
-                            </div>
+            {viewMode === "growth" ? (
+                <GrowthChartCard records={records} />
+            ) : (
+                <>
+                    <section className="weekly-card">
+                        <div className="progress-header">
+                            <span className="weekly-title">이번 주 운동 달성도</span>
+                            {goalProfile ? (
+                                <strong>
+                                    {weeklyDoneDays} / {weeklyTargetDays}회 ({weeklyProgress}%)
+                                </strong>
+                            ) : (
+                                <strong>이번 주 {weeklyDoneDays}일 운동</strong>
+                            )}
                         </div>
 
-                        <ul className="record-list">
-                            {selectedRecords.map((item) => (
-                                <li key={item.id} className="record-item">
-                                    <div className="record-info">
-                                        <div className="record-meta">
-                                            <span className="part-badge">
-                                                {getPartLabel(item.part)}
-                                            </span>
-                                            <span className="record-date">
-                                                {item.date}
-                                            </span>
-                                        </div>
-                                        <strong className="record-name">
-                                            {item.name}
-                                        </strong>
-                                        <span className="record-detail">
-                                            {formatWorkoutDetail(item)}
-                                        </span>
-                                    </div>
-                                    
-                                    <div className="record-actions">
-                                        <button
-                                            type="button"
-                                            className="edit-btn"
-                                            onClick={() => onEdit(item)}
-                                        >
-                                            수정
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="delete-btn"
-                                            onClick={() => onRequestDelete(item)}
-                                        >
-                                            삭제
-                                        </button>
-                                    </div>
-                                </li>
+                        <div className="week-day-row">
+                            {weekDays.map((day) => (
+                                <div
+                                    key={day.dateStr}
+                                    className={`week-day-chip ${day.hasWorkout ? "done" : ""} ${day.isToday ? "is-today" : ""}`}
+                                >
+                                    <span>{day.label}</span>
+                                    <div className="week-day-dot" />
+                                </div>
                             ))}
-                        </ul>
-                    </>
-                )}
-            </section>
+                        </div>
+
+                        {goalProfile ? (
+                            <div className="progress-track">
+                                <div
+                                    className="progress-fill"
+                                    style={{ width: `${weeklyProgress}%` }}
+                                />
+                            </div>
+                        ) : (
+                            <div className="goal-empty-banner">
+                                <p>주간 목표 횟수를 설정하면 달성률을 계산해 드립니다.</p>
+                                <button
+                                    type="button"
+                                    className="go-goal-btn"
+                                    onClick={onGoToGoalTab}
+                                >
+                                    주간 목표 설정하기 →
+                                </button>
+                            </div>
+                        )}
+                    </section>
+
+                    <section className="calendar-card">
+                        <div className="calendar-header">
+                            <button
+                                type="button"
+                                className="month-nav-btn"
+                                onClick={handlePrevMonth}
+                                aria-label="이전 달"
+                            >
+                                <svg
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                >
+                                    <path d="M15 18l-6-6 6-6" />
+                                </svg>
+                            </button>
+
+                            <div className="calendar-title-group">
+                                <h2>
+                                    {year}년 {month + 1}월
+                                </h2>
+                                <span className="month-count-text">
+                                    이번 달 {monthlyWorkoutDays}일 운동
+                                </span>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="month-nav-btn"
+                                onClick={handleNextMonth}
+                                aria-label="다음 달"
+                            >
+                                <svg
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                >
+                                    <path d="M9 18l6-6-6-6" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div className="calendar-weekdays">
+                            {WEEKDAYS.map((dayName) => (
+                                <span key={dayName}>{dayName}</span>
+                            ))}
+                        </div>
+
+                        <div className="calendar-grid">
+                            {calendarCells.map((day, index) => {
+                                if (!day) {
+                                    return (
+                                        <div
+                                            key={`empty-${index}`}
+                                            className="calendar-cell empty"
+                                        />
+                                    );
+                                }
+
+                                const dateKey = formatDateKey(year, month, day);
+                                const hasWorkout = workoutDateSet.has(dateKey);
+                                const isSelected = dateKey === selectedDate;
+                                const isToday = dateKey === today;
+
+                                return (
+                                    <button
+                                        key={dateKey}
+                                        type="button"
+                                        className={`calendar-cell ${
+                                            isSelected ? "selected" : ""
+                                        } ${isToday ? "today" : ""}`}
+                                        onClick={() => setSelectedDate(dateKey)}
+                                    >
+                                        <span className="day-number">{day}</span>
+                                        <span
+                                            className={`workout-dot ${
+                                                hasWorkout ? "visible" : ""
+                                            }`}
+                                        />
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </section>
+
+                    <section className="history-detail-section">
+                        <div className="section-title-row">
+                            <h2>{selectedDate} 운동 기록</h2>
+                            <button
+                                type="button"
+                                className="add-date-btn"
+                                onClick={() => onAddForDate(selectedDate)}
+                            >
+                                + 기록 추가
+                            </button>
+                            <span className="count-badge">
+                                {selectedRecords.length}개
+                            </span>
+                        </div>
+
+                        {selectedRecords.length === 0 ? (
+                            <div className="empty-box">
+                                <p>이 날은 저장된 운동 기록이 없습니다.</p>
+                                <span>달력에서 점이 찍힌 날짜를 눌러 확인해 보세요.</span>
+                            </div>
+                        ) : (
+                            <>
+                                <div className="day-summary-bar">
+                                    <div className="day-summary-stats">
+                                        <span>
+                                            총 볼륨{" "}
+                                            <strong>
+                                                {selectedVolume.toLocaleString()}kg
+                                            </strong>
+                                        </span>
+                                        <span>
+                                            총 세트 <strong>{selectedSets}세트</strong>
+                                        </span>
+                                        {selectedCalories.totalKcal > 0 && (
+                                            <span>
+                                                소비{" "}
+                                                <strong>
+                                                    약 {selectedCalories.totalKcal.toLocaleString()} kcal
+                                                </strong>
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="active-part-tags">
+                                        {selectedParts.map((partId) => (
+                                            <span key={partId} className="part-badge">
+                                                {getPartLabel(partId)}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <ul className="record-list">
+                                    {selectedRecords.map((item) => {
+                                        const rirCfg = getRirConfig(item.effortLevel);
+                                        return (
+                                            <li key={item.id} className="record-item">
+                                                <div className="record-info">
+                                                    <div className="record-meta">
+                                                        <span
+                                                            className={`part-badge ${
+                                                                item.category === "cardio"
+                                                                    ? "cardio-badge"
+                                                                    : ""
+                                                            }`}
+                                                        >
+                                                            {getPartLabel(item.part)}
+                                                        </span>
+                                                        {item.category !== "cardio" &&
+                                                            item.effortLevel &&
+                                                            item.effortLevel !== "hard" && (
+                                                                <span
+                                                                    className={`effort-badge ${item.effortLevel}`}
+                                                                >
+                                                                    {rirCfg.shortLabel}
+                                                                </span>
+                                                            )}
+                                                        {prIds.has(item.id) && (
+                                                            <span className="pr-badge">🏆 PR</span>
+                                                        )}
+                                                        <span className="record-date">
+                                                            {item.date}
+                                                        </span>
+                                                    </div>
+                                                    <strong className="record-name">
+                                                        {item.name}
+                                                    </strong>
+                                                    <span className="record-detail">
+                                                        {formatWorkoutDetail(item)}
+                                                    </span>
+                                                </div>
+
+                                                <div className="record-actions">
+                                                    <button
+                                                        type="button"
+                                                        className="edit-btn"
+                                                        onClick={() => onEdit(item)}
+                                                    >
+                                                        수정
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="delete-btn"
+                                                        onClick={() => onRequestDelete(item)}
+                                                    >
+                                                        삭제
+                                                    </button>
+                                                </div>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </>
+                        )}
+                    </section>
+                </>
+            )}
         </div>
     );
 }

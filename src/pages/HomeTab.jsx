@@ -1,21 +1,97 @@
+import { useMemo } from "react";
 import { GOAL_PRESETS, DEFAULT_GOAL_PROFILE } from "../data/goalGuides";
 import MuscleMap from "../components/MuscleMap";
 import {
     getPartLabel,
     formatWorkoutDetail,
-    calculateDailyMuscleIntensities
+    calculateDailyMuscleIntensities,
+    getRirConfig
 } from "../data/recommendData";
 import {
     WORKOUT_ROUTINES,
     instantiateRoutineItems,
     resolveRoutineDraft
 } from "../data/workoutRoutines";
+import { getPrRecordIds, calcEffectiveSets } from "../utils/workoutAnalytics";
+import { normalizeExerciseKey } from "../utils/textMatcher";
+import { calcDailyCalorieSummary } from "../utils/calories";
 
 const QUICK_STARTERS = [
     { label: "가슴 전체", part: "chest", routineId: "chest-all" },
     { label: "등 전체", part: "back", routineId: "back-all" },
     { label: "하체 전체", part: "legs", routineId: "legs-all" }
 ];
+
+const MAJOR_SUGGEST_PARTS = ["chest", "back", "legs", "shoulders"];
+
+function parseDateMs(dateStr = "") {
+    const [y, m, d] = String(dateStr).split("-").map(Number);
+    if (!y || !m || !d) return 0;
+    return new Date(y, m - 1, d).getTime();
+}
+
+function buildStartSuggestion(records = [], today = "") {
+    const pastRecords = records.filter((r) => r.date && r.date < today);
+    if (pastRecords.length === 0) {
+        return {
+            badge: "첫 시작",
+            text: "처음이시라면 아래에서 부위 하나만 골라 가볍게 시작해 보세요."
+        };
+    }
+
+    let latestDate = "";
+    pastRecords.forEach((r) => {
+        if (r.date > latestDate) latestDate = r.date;
+    });
+
+    const latestParts = [
+        ...new Set(
+            pastRecords
+                .filter((r) => r.date === latestDate && r.part)
+                .map((r) => r.part)
+        )
+    ];
+
+    const diffDays = Math.round(
+        (parseDateMs(today) - parseDateMs(latestDate)) / 86400000
+    );
+    const dayLabel =
+        diffDays === 1
+            ? "어제"
+            : diffDays === 2
+              ? "그저께"
+              : diffDays > 2 && diffDays <= 6
+                ? `${diffDays}일 전`
+                : "최근";
+
+    const doneLabels = latestParts
+        .slice(0, 2)
+        .map((p) => getPartLabel(p))
+        .join("·");
+
+    const restedParts = MAJOR_SUGGEST_PARTS.filter(
+        (p) => !latestParts.includes(p)
+    ).slice(0, 2);
+
+    const restedLabels =
+        restedParts.length >= 2
+            ? `${getPartLabel(restedParts[0])}이나 ${getPartLabel(restedParts[1])}`
+            : restedParts.length === 1
+              ? getPartLabel(restedParts[0])
+              : "가벼운 전신";
+
+    if (!doneLabels) {
+        return {
+            badge: "오늘 추천",
+            text: `오늘은 ${restedLabels} 운동으로 시작해 볼까요?`
+        };
+    }
+
+    return {
+        badge: "오늘 추천",
+        text: `${dayLabel} ${doneLabels} 운동을 하셨네요 · 오늘은 ${restedLabels} 어때요?`
+    };
+}
 
 function HomeTab({
     today,
@@ -25,8 +101,10 @@ function HomeTab({
     goalProfile,
     todaySets,
     todayPlan,
+    savedRoutines = [],
     onRequestDelete,
     onEdit,
+    onOpenAddSheet,
     onQuickRecord,
     onStartRoutine,
     onRemovePlanItem,
@@ -34,14 +112,33 @@ function HomeTab({
     onGoToGoalTab,
     onGoToRecommendTab
 }) {
+    const hasGoalProfile = Boolean(goalProfile?.goalType);
     const activeProfile = goalProfile || DEFAULT_GOAL_PROFILE;
-    const currentPreset =
-        GOAL_PRESETS[activeProfile.goalType] || GOAL_PRESETS.leanmass;
-    const dailyTargetSets =
-        activeProfile.dailyTargetSets || currentPreset.defaultDailySets;
+    const currentPreset = hasGoalProfile
+        ? GOAL_PRESETS[goalProfile.goalType] || GOAL_PRESETS.leanmass
+        : null;
+    const dailyTargetSets = hasGoalProfile
+        ? goalProfile.dailyTargetSets || currentPreset?.defaultDailySets || 0
+        : 0;
+
+    const prIds = useMemo(() => getPrRecordIds(records), [records]);
+    const effectiveSets = calcEffectiveSets(todayRecords);
+    const calorieSummary = useMemo(
+        () => calcDailyCalorieSummary(todayRecords, activeProfile),
+        [todayRecords, activeProfile]
+    );
+    const startSuggestion = useMemo(
+        () => buildStartSuggestion(records, today),
+        [records, today]
+    );
 
     const todayActiveParts = [
-        ...new Set(todayRecords.map((item) => item.part).filter(Boolean))
+        ...new Set(
+            todayRecords
+                .filter((item) => item.category !== "cardio")
+                .map((item) => item.part)
+                .filter(Boolean)
+        )
     ];
 
     const todayMuscleIntensities = calculateDailyMuscleIntensities(
@@ -50,30 +147,41 @@ function HomeTab({
         goals
     );
 
-    const todayExerciseCount = new Set(todayRecords.map((item) => item.name)).size;
+    const todayExerciseCount = new Set(
+        todayRecords.map((item) => normalizeExerciseKey(item.name || ""))
+    ).size;
+
     const todayProgress =
         dailyTargetSets > 0
-            ? Math.min(100, Math.round((todaySets / dailyTargetSets) * 100))
+            ? Math.min(100, Math.round((effectiveSets / dailyTargetSets) * 100))
             : 0;
 
-    const completedNames = new Set(
-        todayRecords.map((r) => r.name?.trim().toLowerCase())
-    );
+    // 기구를 바꿔 기록해도(예: 바벨 -> 스미스) baseName 또는 정규화 키 일치 시 체크리스트 완료 처리
+    const completedKeys = new Set();
+    todayRecords.forEach((r) => {
+        if (r.name) completedKeys.add(normalizeExerciseKey(r.name));
+        if (r.baseName) completedKeys.add(normalizeExerciseKey(r.baseName));
+    });
+
+    const isPlanItemDone = (item) => {
+        const nameKey = normalizeExerciseKey(item.name || "");
+        const baseKey = normalizeExerciseKey(item.baseName || "");
+        return (
+            (nameKey && completedKeys.has(nameKey)) ||
+            (baseKey && completedKeys.has(baseKey))
+        );
+    };
 
     const planItems = todayPlan?.items || [];
-    const planDoneCount = planItems.filter((item) =>
-        completedNames.has(item.name?.trim().toLowerCase())
-    ).length;
+    const planDoneCount = planItems.filter(isPlanItemDone).length;
+    const isFreshDay = todayRecords.length === 0 && planItems.length === 0;
 
-    const handleQuickStartPreset = (starter) => {
-        const routine = (WORKOUT_ROUTINES[starter.part] || []).find(
-            (r) => r.id === starter.routineId
-        );
-        if (!routine) return;
+    const startRoutineObject = (routine, fallbackPart) => {
         const resolved = resolveRoutineDraft(instantiateRoutineItems(routine));
+        if (resolved.length === 0) return;
         onStartRoutine({
             title: routine.title,
-            part: starter.part,
+            part: routine.part || fallbackPart || "chest",
             items: resolved.map((item) => ({
                 uid: item.uid,
                 part: item.part,
@@ -84,6 +192,14 @@ function HomeTab({
                 isBodyweight: item.isBodyweight
             }))
         });
+    };
+
+    const handleQuickStartPreset = (starter) => {
+        const routine = (WORKOUT_ROUTINES[starter.part] || []).find(
+            (r) => r.id === starter.routineId
+        );
+        if (!routine) return;
+        startRoutineObject(routine, starter.part);
     };
 
     return (
@@ -99,46 +215,175 @@ function HomeTab({
                         className="goal-mode-pill"
                         onClick={onGoToGoalTab}
                     >
-                        {currentPreset.label} 모드 ▾
+                        {hasGoalProfile ? `${currentPreset.label} 모드 ▾` : "목표 설정 ▾"}
                     </button>
                 </div>
             </header>
 
-            <section className="today-summary-card">
-                <div className="today-summary-top">
-                    <div>
-                        <span className="summary-label">오늘 운동 요약</span>
-                        <div className="today-summary-stats">
-                            <strong>{todayExerciseCount}종목</strong>
-                            <span>·</span>
-                            <strong>{todaySets}세트</strong>
-                        </div>
+            {isFreshDay ? (
+                /* 오늘 첫 진입: 무엇을 누를지 바로 보이는 시작 카드 최상단 배치 */
+                <section className="home-start-card">
+                    <div className="start-suggestion-pill">
+                        <span className="start-suggestion-badge">
+                            {startSuggestion.badge}
+                        </span>
+                        <p>{startSuggestion.text}</p>
                     </div>
-                    <span className="today-progress-pct">{todayProgress}%</span>
-                </div>
 
-                <div className="today-progress-area">
-                    <div className="progress-header">
-                        <span>오늘의 달성도</span>
-                        <strong>
-                            {todaySets} / {dailyTargetSets}세트
-                        </strong>
+                    <div className="home-start-head">
+                        <h2>오늘 어떤 운동부터 할까요?</h2>
+                        <span>
+                            {hasGoalProfile
+                                ? `오늘 목표 ${dailyTargetSets}세트 · 한 종목만 기록해도 자극도가 켜져요`
+                                : "목표 없이도 자유롭게 운동을 기록할 수 있어요"}
+                        </span>
                     </div>
-                    <div className="progress-track">
-                        <div
-                            className="progress-fill"
-                            style={{ width: `${todayProgress}%` }}
-                        />
+
+                    <button
+                        type="button"
+                        className="start-primary-btn"
+                        onClick={onOpenAddSheet}
+                    >
+                        + 바로 운동 기록하기
+                    </button>
+
+                    <div className="start-quick-section">
+                        {savedRoutines.length > 0 ? (
+                            <>
+                                <div className="start-quick-head">
+                                    <span className="start-quick-label">
+                                        ★ 내 루틴 바로 시작
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="routine-reset-btn"
+                                        onClick={onGoToRecommendTab}
+                                    >
+                                        루틴 관리 →
+                                    </button>
+                                </div>
+                                <div className="saved-quick-list">
+                                    {savedRoutines.map((routine) => (
+                                        <button
+                                            key={routine.id}
+                                            type="button"
+                                            className="saved-quick-chip"
+                                            onClick={() => startRoutineObject(routine)}
+                                        >
+                                            <strong>{routine.title}</strong>
+                                            <span>{routine.items?.length || 0}종목</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <div className="start-quick-head">
+                                    <span className="start-quick-label">
+                                        추천 루틴으로 빠르게 시작
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="routine-reset-btn"
+                                        onClick={onGoToRecommendTab}
+                                    >
+                                        더 보기 →
+                                    </button>
+                                </div>
+                                <div className="quick-starter-row left-align">
+                                    {QUICK_STARTERS.map((starter) => (
+                                        <button
+                                            key={starter.routineId}
+                                            type="button"
+                                            className="quick-starter-chip"
+                                            onClick={() =>
+                                                handleQuickStartPreset(starter)
+                                            }
+                                        >
+                                            {starter.label} 시작
+                                        </button>
+                                    ))}
+                                </div>
+                            </>
+                        )}
                     </div>
-                </div>
-            </section>
+                </section>
+            ) : (
+                <section className="today-summary-card">
+                    <div className="today-summary-top">
+                        <div>
+                            <span className="summary-label">오늘 운동 요약</span>
+                            <div className="today-summary-stats">
+                                <strong>{todayExerciseCount}종목</strong>
+                                <span>·</span>
+                                <strong>{effectiveSets}세트</strong>
+                                {effectiveSets !== todaySets && (
+                                    <span className="sub-set-note">
+                                        (웜업 포함 {todaySets})
+                                    </span>
+                                )}
+                            </div>
+                            {calorieSummary.totalKcal > 0 && (
+                                <div className="today-kcal-line">
+                                    🔥 약 {calorieSummary.totalKcal.toLocaleString()} kcal
+                                    {calorieSummary.weightKcal > 0 &&
+                                        calorieSummary.cardioKcal > 0 && (
+                                            <span>
+                                                (웨이트 {calorieSummary.weightKcal} · 유산소{" "}
+                                                {calorieSummary.cardioKcal})
+                                            </span>
+                                        )}
+                                    {calorieSummary.isDefaultWeight && (
+                                        <span className="kcal-weight-hint">
+                                            · {calorieSummary.weightKg}kg 기준
+                                        </span>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                        {hasGoalProfile && (
+                            <span className="today-progress-pct">{todayProgress}%</span>
+                        )}
+                    </div>
+
+                    {hasGoalProfile ? (
+                        <div className="today-progress-area">
+                            <div className="progress-header">
+                                <span>오늘 목표 달성도</span>
+                                <strong>
+                                    {effectiveSets} / {dailyTargetSets}세트
+                                </strong>
+                            </div>
+                            <div className="progress-track">
+                                <div
+                                    className="progress-fill"
+                                    style={{ width: `${todayProgress}%` }}
+                                />
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="goal-empty-banner">
+                            <p>목표를 설정하면 오늘의 달성률을 계산해 드립니다.</p>
+                            <button
+                                type="button"
+                                className="go-goal-btn"
+                                onClick={onGoToGoalTab}
+                            >
+                                목표 설정하기 →
+                            </button>
+                        </div>
+                    )}
+                </section>
+            )}
 
             <section className="muscle-dashboard-card">
                 <div className="dashboard-card-header">
-                    <h2>근육 활성도</h2>
+                    <h2>근육 자극도</h2>
                     <div className="active-part-tags">
                         {todayActiveParts.length === 0 ? (
-                            <span className="idle-tag">아직 기록 없음</span>
+                            <span className="idle-tag">
+                                첫 기록이 쌓이면 색이 채워져요
+                            </span>
                         ) : (
                             todayActiveParts.map((partId) => (
                                 <span key={partId} className="part-badge">
@@ -149,17 +394,19 @@ function HomeTab({
                     </div>
                 </div>
 
-                <div className="muscle-legend">
-                    <span className="legend-item">
-                        <span className="legend-dot lv1" /> 저강도 (&lt;60%)
-                    </span>
-                    <span className="legend-item">
-                        <span className="legend-dot lv2" /> 중강도 (60~79%)
-                    </span>
-                    <span className="legend-item">
-                        <span className="legend-dot lv3" /> 고강도 (80%+)
-                    </span>
-                </div>
+                {!isFreshDay && (
+                    <div className="muscle-legend">
+                        <span className="legend-item">
+                            <span className="legend-dot lv1" /> 가볍게 · 보조
+                        </span>
+                        <span className="legend-item">
+                            <span className="legend-dot lv2" /> 적당히 · 협력
+                        </span>
+                        <span className="legend-item">
+                            <span className="legend-dot lv3" /> 집중 자극 · 주동
+                        </span>
+                    </div>
+                )}
 
                 <div className="mini-muscle-grid">
                     <div className="mini-muscle-box">
@@ -179,8 +426,7 @@ function HomeTab({
                 </div>
             </section>
 
-            {/* 진행 중인 루틴 체크리스트 */}
-            {planItems.length > 0 && (
+            {planItems.length > 0 ? (
                 <section className="active-plan-card">
                     <div className="active-plan-head">
                         <div>
@@ -203,9 +449,7 @@ function HomeTab({
 
                     <ul className="plan-checklist">
                         {planItems.map((item) => {
-                            const isDone = completedNames.has(
-                                item.name?.trim().toLowerCase()
-                            );
+                            const isDone = isPlanItemDone(item);
                             return (
                                 <li
                                     key={item.uid}
@@ -248,85 +492,116 @@ function HomeTab({
                         })}
                     </ul>
                 </section>
+            ) : (
+                !isFreshDay &&
+                savedRoutines.length > 0 && (
+                    <section className="saved-quick-card">
+                        <div className="saved-quick-head">
+                            <h2>★ 내 루틴 바로 시작</h2>
+                            <button
+                                type="button"
+                                className="routine-reset-btn"
+                                onClick={onGoToRecommendTab}
+                            >
+                                관리 →
+                            </button>
+                        </div>
+                        <div className="saved-quick-list">
+                            {savedRoutines.map((routine) => (
+                                <button
+                                    key={routine.id}
+                                    type="button"
+                                    className="saved-quick-chip"
+                                    onClick={() => startRoutineObject(routine)}
+                                >
+                                    <strong>{routine.title}</strong>
+                                    <span>{routine.items?.length || 0}종목</span>
+                                </button>
+                            ))}
+                        </div>
+                    </section>
+                )
             )}
 
-            <section className="record-section">
-                <div className="section-title-row">
-                    <h2>오늘 운동 목록</h2>
-                    <span className="count-badge">{todayRecords.length}개</span>
-                </div>
-
-                {todayRecords.length === 0 ? (
-                    <div className="empty-box">
-                        <p>오늘 기록된 운동이 없습니다.</p>
-                        <span>
-                            아래 기본 루틴으로 바로 시작하거나 + 버튼으로 기록하세요.
-                        </span>
-
-                        {planItems.length === 0 && (
-                            <div className="quick-starter-row">
-                                {QUICK_STARTERS.map((starter) => (
-                                    <button
-                                        key={starter.routineId}
-                                        type="button"
-                                        className="quick-starter-chip"
-                                        onClick={() => handleQuickStartPreset(starter)}
-                                    >
-                                        {starter.label} 시작
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-
-                        <button
-                            type="button"
-                            className="empty-cta-btn"
-                            onClick={onGoToRecommendTab}
-                        >
-                            세부 루틴 더 보기 →
-                        </button>
+            {!isFreshDay && (
+                <section className="record-section">
+                    <div className="section-title-row">
+                        <h2>오늘 운동 목록</h2>
+                        <span className="count-badge">{todayRecords.length}개</span>
                     </div>
-                ) : (
-                    <ul className="record-list">
-                        {todayRecords.map((item) => (
-                            <li key={item.id} className="record-item">
-                                <div className="record-info">
-                                    <div className="record-meta">
-                                        <span className="part-badge">
-                                            {getPartLabel(item.part)}
-                                        </span>
-                                        <span className="record-date">
-                                            {item.date}
-                                        </span>
-                                    </div>
-                                    <strong className="record-name">
-                                        {item.name}
-                                    </strong>
-                                    <span className="record-detail">
-                                        {formatWorkoutDetail(item)}
-                                    </span>
-                                </div>
-                                <div className="record-actions">
-                                    <button
-                                        type="button"
-                                        className="edit-btn"
-                                        onClick={() => onEdit(item)}
-                                    >
-                                        수정
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="delete-btn"
-                                        onClick={() => onRequestDelete(item)}
-                                    >
-                                        삭제
-                                    </button>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </section>
+
+                    {todayRecords.length === 0 ? (
+                        <div className="empty-box">
+                            <p>아직 완료한 종목이 없습니다.</p>
+                            <span>
+                                위 루틴 체크리스트에서 [기록하기]를 눌러 첫 세트를 남겨보세요.
+                            </span>
+                        </div>
+                    ) : (
+                        <ul className="record-list">
+                            {todayRecords.map((item) => {
+                                const rirCfg = getRirConfig(item.effortLevel);
+                                return (
+                                    <li key={item.id} className="record-item">
+                                        <div className="record-info">
+                                            <div className="record-meta">
+                                                <span
+                                                    className={`part-badge ${
+                                                        item.category === "cardio"
+                                                            ? "cardio-badge"
+                                                            : ""
+                                                    }`}
+                                                >
+                                                    {getPartLabel(item.part)}
+                                                </span>
+                                                {item.category !== "cardio" &&
+                                                    item.effortLevel &&
+                                                    item.effortLevel !== "hard" && (
+                                                        <span
+                                                            className={`effort-badge ${item.effortLevel}`}
+                                                        >
+                                                            {rirCfg.shortLabel}
+                                                        </span>
+                                                    )}
+                                                {prIds.has(item.id) && (
+                                                    <span className="pr-badge">
+                                                        🏆 PR
+                                                    </span>
+                                                )}
+                                                <span className="record-date">
+                                                    {item.date}
+                                                </span>
+                                            </div>
+                                            <strong className="record-name">
+                                                {item.name}
+                                            </strong>
+                                            <span className="record-detail">
+                                                {formatWorkoutDetail(item)}
+                                            </span>
+                                        </div>
+                                        <div className="record-actions">
+                                            <button
+                                                type="button"
+                                                className="edit-btn"
+                                                onClick={() => onEdit(item)}
+                                            >
+                                                수정
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="delete-btn"
+                                                onClick={() => onRequestDelete(item)}
+                                            >
+                                                삭제
+                                            </button>
+                                        </div>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
+                </section>
+            )}
         </>
     );
 }

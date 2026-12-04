@@ -368,7 +368,7 @@ export const BACK_EXERCISES = [
         optionGroups: [
             {
                 id: "path",
-                label: "궤적",
+                label: "각도",
                 defaultValue: "hip",
                 options: [
                     {

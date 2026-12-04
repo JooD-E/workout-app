@@ -128,7 +128,7 @@ export const CHEST_EXERCISES = [
         optionGroups: [
             {
                 id: "angle",
-                label: "궤적",
+                label: "각도",
                 defaultValue: "low",
                 options: [
                     {

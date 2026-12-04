@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import MuscleMap from "../components/MuscleMap";
+import BottomSheet from "../components/BottomSheet";
 import {
     WORKOUT_PARTS,
     EQUIPMENT_FILTERS,
@@ -21,28 +22,40 @@ import {
     aggregateRoutineEmgRatio
 } from "../data/workoutRoutines";
 
-function RecommendTab({ onQuickRecord, onStartRoutine }) {
+function RecommendTab({
+    savedRoutines = [],
+    onQuickRecord,
+    onStartRoutine,
+    onSaveRoutine,
+    onRequestDeleteRoutine,
+    onNotify
+}) {
     const initialRoutine = WORKOUT_ROUTINES.chest[0];
 
-    const [mode, setMode] = useState("routine"); // "routine" | "single"
+    const [mode, setMode] = useState("routine");
     const [view, setView] = useState("front");
     const [selectedPart, setSelectedPart] = useState("chest");
 
-    // 루틴 모드 상태
     const [selectedRoutine, setSelectedRoutine] = useState(initialRoutine);
     const [routineDraft, setRoutineDraft] = useState(() =>
         instantiateRoutineItems(initialRoutine)
     );
+    const [isRoutineSheetOpen, setIsRoutineSheetOpen] = useState(false);
     const [editingItemUid, setEditingItemUid] = useState(null);
     const [isAddPickerOpen, setIsAddPickerOpen] = useState(false);
+    const [addPickerPart, setAddPickerPart] = useState("chest");
 
-    // 개별 종목 모드 상태
+    const [isSaveBoxOpen, setIsSaveBoxOpen] = useState(false);
+    const [saveTitle, setSaveTitle] = useState("");
+    const [isSavingRoutine, setIsSavingRoutine] = useState(false);
+
     const [selectedFilter, setSelectedFilter] = useState("all");
     const [previewBaseExercise, setPreviewBaseExercise] = useState(null);
     const [previewOptions, setPreviewOptions] = useState({});
 
     const partRoutines = WORKOUT_ROUTINES[selectedPart] || [];
     const allPartExercises = RECOMMEND_EXERCISES[selectedPart] || [];
+    const addPickerExercises = RECOMMEND_EXERCISES[addPickerPart] || [];
 
     const filteredExercises = allPartExercises.filter((ex) => {
         if (selectedFilter === "all") return true;
@@ -53,7 +66,6 @@ function RecommendTab({ onQuickRecord, onStartRoutine }) {
         return ex.equipment === selectedFilter;
     });
 
-    // 루틴 합산 근육맵 데이터
     const resolvedDraftItems = useMemo(
         () => resolveRoutineDraft(routineDraft),
         [routineDraft]
@@ -66,7 +78,6 @@ function RecommendTab({ onQuickRecord, onStartRoutine }) {
         };
     }, [resolvedDraftItems, selectedRoutine]);
 
-    // 개별 종목 미리보기 데이터
     const resolvedSinglePreview = previewBaseExercise
         ? resolveExerciseVariant(previewBaseExercise, previewOptions)
         : null;
@@ -80,11 +91,14 @@ function RecommendTab({ onQuickRecord, onStartRoutine }) {
 
     const selectPartAndDefaultRoutine = (partId, nextView) => {
         setSelectedPart(partId);
+        setAddPickerPart(partId);
         setSelectedFilter("all");
         setPreviewBaseExercise(null);
         setPreviewOptions({});
         setEditingItemUid(null);
         setIsAddPickerOpen(false);
+        setIsSaveBoxOpen(false);
+        setIsRoutineSheetOpen(false);
 
         const routines = WORKOUT_ROUTINES[partId] || [];
         if (routines.length > 0) {
@@ -109,16 +123,48 @@ function RecommendTab({ onQuickRecord, onStartRoutine }) {
         selectPartAndDefaultRoutine(partId, matched?.defaultView);
     };
 
-    const handleSelectRoutine = (routine) => {
-        setSelectedRoutine(routine);
-        setRoutineDraft(instantiateRoutineItems(routine));
+    const handleSelectRoutine = (routine, isSaved = false) => {
+        if (
+            selectedRoutine?.id === routine.id &&
+            Boolean(selectedRoutine?.isSaved) === isSaved
+        ) {
+            setAddPickerPart(routine.part || selectedPart);
+            setIsSaveBoxOpen(false);
+            setIsRoutineSheetOpen(true);
+            return;
+        }
+
+        const nextRoutine = { ...routine, isSaved };
+        const nextItems = instantiateRoutineItems(nextRoutine);
+        setSelectedRoutine(nextRoutine);
+        setRoutineDraft(nextItems);
+        setAddPickerPart(routine.part || selectedPart);
         setEditingItemUid(null);
         setIsAddPickerOpen(false);
+        setIsSaveBoxOpen(false);
 
-        const items = resolveRoutineDraft(instantiateRoutineItems(routine));
-        const agg = { emgRatio: aggregateRoutineEmgRatio(items) };
+        const resolved = resolveRoutineDraft(nextItems);
+        const agg = { emgRatio: aggregateRoutineEmgRatio(resolved) };
         const preferred = getPreferredViewForExercise(agg);
         if (preferred) setView(preferred);
+    };
+
+    const handleResetRoutineDraft = () => {
+        if (!selectedRoutine) return;
+        setRoutineDraft(instantiateRoutineItems(selectedRoutine));
+        setEditingItemUid(null);
+        setIsAddPickerOpen(false);
+    };
+
+    const handleMoveRoutineItem = (index, direction) => {
+        setRoutineDraft((prev) => {
+            const targetIdx = index + direction;
+            if (targetIdx < 0 || targetIdx >= prev.length) return prev;
+            const next = [...prev];
+            const [moved] = next.splice(index, 1);
+            next.splice(targetIdx, 0, moved);
+            return next;
+        });
     };
 
     const handleRemoveRoutineItem = (uid) => {
@@ -148,7 +194,7 @@ function RecommendTab({ onQuickRecord, onStartRoutine }) {
             ...prev,
             {
                 uid: `custom_${exercise.name}_${Date.now()}`,
-                part: selectedPart,
+                part: addPickerPart,
                 baseName: exercise.name,
                 variantOptions: defaults
             }
@@ -156,14 +202,69 @@ function RecommendTab({ onQuickRecord, onStartRoutine }) {
         setIsAddPickerOpen(false);
     };
 
-    const handleStartCurrentRoutine = () => {
+    const handleOpenSaveBox = () => {
         if (resolvedDraftItems.length === 0) {
-            alert("루틴에 최소 1개 이상의 운동을 담아주세요.");
+            onNotify?.("저장할 운동을 최소 1개 이상 담아주세요.");
             return;
         }
+        setSaveTitle(selectedRoutine?.title || `${getPartLabel(selectedPart)} 내 루틴`);
+        setIsSaveBoxOpen((prev) => !prev);
+    };
+
+    const handleConfirmSaveRoutine = async (asNew = false) => {
+        if (!saveTitle.trim()) {
+            onNotify?.("루틴 이름을 입력해 주세요.");
+            return;
+        }
+        if (resolvedDraftItems.length === 0) {
+            onNotify?.("최소 1개 이상의 운동을 담아주세요.");
+            return;
+        }
+
+        setIsSavingRoutine(true);
+        const saved = await onSaveRoutine?.({
+            id: !asNew && selectedRoutine?.isSaved ? selectedRoutine.id : undefined,
+            title: saveTitle.trim(),
+            part: resolvedDraftItems[0]?.part || selectedPart,
+            items: resolvedDraftItems.map((item) => ({
+                part: item.part,
+                baseName: item.baseName,
+                name: item.name,
+                subTarget: item.subTarget,
+                variantOptions: item.variantOptions,
+                isBodyweight: item.isBodyweight
+            }))
+        });
+        setIsSavingRoutine(false);
+
+        if (saved) {
+            setSelectedRoutine(saved);
+            setIsSaveBoxOpen(false);
+        }
+    };
+
+    const handleClickDeleteSavedRoutine = (e, routine) => {
+        e.stopPropagation();
+        onRequestDeleteRoutine?.(routine, () => {
+            if (selectedRoutine?.isSaved && selectedRoutine?.id === routine.id) {
+                const fallback = partRoutines[0] || null;
+                setSelectedRoutine(fallback);
+                setRoutineDraft(fallback ? instantiateRoutineItems(fallback) : []);
+                setIsRoutineSheetOpen(false);
+            }
+        });
+    };
+
+    const handleStartCurrentRoutine = () => {
+        if (resolvedDraftItems.length === 0) {
+            onNotify?.("루틴에 최소 1개 이상의 운동을 담아주세요.");
+            return;
+        }
+        setIsRoutineSheetOpen(false);
+        setIsSaveBoxOpen(false);
         onStartRoutine({
             title: selectedRoutine?.title || `${getPartLabel(selectedPart)} 루틴`,
-            part: selectedPart,
+            part: resolvedDraftItems[0]?.part || selectedPart,
             items: resolvedDraftItems.map((item) => ({
                 uid: item.uid,
                 part: item.part,
@@ -196,7 +297,11 @@ function RecommendTab({ onQuickRecord, onStartRoutine }) {
     };
 
     return (
-        <div className="recommend-page">
+        <div
+            className={`recommend-page ${
+                mode === "routine" && selectedRoutine ? "has-floating-bar" : ""
+            }`}
+        >
             <header className="app-header">
                 <div className="header-top-row">
                     <div>
@@ -280,29 +385,35 @@ function RecommendTab({ onQuickRecord, onStartRoutine }) {
                     onSelectPart={handleSelectMusclePart}
                 />
 
-                {mode === "single" && resolvedSinglePreview && previewBaseExercise?.optionGroups?.length > 0 && (
-                    <div className="variant-panel">
-                        {previewBaseExercise.optionGroups.map((group) => (
-                            <div key={group.id} className="variant-row">
-                                <span className="variant-label">{group.label}</span>
-                                <div className="variant-chip-list">
-                                    {group.options.map((opt) => (
-                                        <button
-                                            key={opt.id}
-                                            type="button"
-                                            className={`variant-chip ${
-                                                previewOptions[group.id] === opt.id ? "active" : ""
-                                            }`}
-                                            onClick={() => handleChangeSingleOption(group.id, opt.id)}
-                                        >
-                                            {opt.label}
-                                        </button>
-                                    ))}
+                {mode === "single" &&
+                    resolvedSinglePreview &&
+                    previewBaseExercise?.optionGroups?.length > 0 && (
+                        <div className="variant-panel">
+                            {previewBaseExercise.optionGroups.map((group) => (
+                                <div key={group.id} className="variant-row">
+                                    <span className="variant-label">{group.label}</span>
+                                    <div className="variant-chip-list">
+                                        {group.options.map((opt) => (
+                                            <button
+                                                key={opt.id}
+                                                type="button"
+                                                className={`variant-chip ${
+                                                    previewOptions[group.id] === opt.id
+                                                        ? "active"
+                                                        : ""
+                                                }`}
+                                                onClick={() =>
+                                                    handleChangeSingleOption(group.id, opt.id)
+                                                }
+                                            >
+                                                {opt.label}
+                                            </button>
+                                        ))}
+                                    </div>
                                 </div>
-                            </div>
-                        ))}
-                    </div>
-                )}
+                            ))}
+                        </div>
+                    )}
 
                 {activePreviewObject ? (
                     <div className="muscle-ratio-panel">
@@ -333,189 +444,407 @@ function RecommendTab({ onQuickRecord, onStartRoutine }) {
                 </div>
             </section>
 
-            {/* ===== 모드 1: 부위별 세부 루틴 추천 & 커스텀 편집 ===== */}
             {mode === "routine" && (
-                <section className="recommend-list-section">
-                    <div className="section-title-row">
-                        <h2>{getPartLabel(selectedPart)} 세부 타겟 루틴</h2>
-                        <span className="count-badge">{partRoutines.length}개 루틴</span>
-                    </div>
-
-                    <div className="routine-selector-grid">
-                        {partRoutines.map((routine) => {
-                            const isActive = selectedRoutine?.id === routine.id;
-                            return (
-                                <button
-                                    key={routine.id}
-                                    type="button"
-                                    className={`routine-select-card ${isActive ? "active" : ""}`}
-                                    onClick={() => handleSelectRoutine(routine)}
-                                >
-                                    <div className="routine-select-top">
-                                        <span className="routine-badge">{routine.badge}</span>
-                                        <span className="routine-count">
-                                            {routine.items.length}종목
-                                        </span>
-                                    </div>
-                                    <strong>{routine.title}</strong>
-                                    <p>{routine.focus}</p>
-                                </button>
-                            );
-                        })}
-                    </div>
-
-                    {selectedRoutine && (
-                        <div className="routine-builder-card">
-                            <div className="routine-builder-head">
-                                <div>
-                                    <h3>{selectedRoutine.title}</h3>
-                                    <span>
-                                        종목을 빼거나 추가하고 기구·그립을 바꿀 수 있습니다.
-                                    </span>
-                                </div>
-                                <button
-                                    type="button"
-                                    className="routine-reset-btn"
-                                    onClick={() => handleSelectRoutine(selectedRoutine)}
-                                >
-                                    초기화
-                                </button>
+                <>
+                    {savedRoutines.length > 0 && (
+                        <section className="recommend-list-section saved-routines-section">
+                            <div className="section-title-row">
+                                <h2>내 저장 루틴</h2>
+                                <span className="count-badge">{savedRoutines.length}개</span>
                             </div>
 
-                            {resolvedDraftItems.length === 0 ? (
-                                <p className="empty-text">
-                                    담긴 운동이 없습니다. 아래 + 종목 추가로 운동을 넣어보세요.
-                                </p>
-                            ) : (
-                                <ul className="routine-item-list">
-                                    {resolvedDraftItems.map((item, idx) => {
-                                        const hasOptions =
-                                            item.baseExercise?.optionGroups?.length > 0;
-                                        const isEditing = editingItemUid === item.uid;
+                            <div className="routine-selector-grid">
+                                {savedRoutines.map((routine) => {
+                                    const isActive =
+                                        selectedRoutine?.isSaved &&
+                                        selectedRoutine?.id === routine.id;
+                                    const partLabels = [
+                                        ...new Set(
+                                            (routine.items || []).map((it) =>
+                                                getPartLabel(it.part)
+                                            )
+                                        )
+                                    ].join(" · ");
 
-                                        return (
-                                            <li key={item.uid} className="routine-item-row">
-                                                <div className="routine-item-main">
-                                                    <span className="routine-order">{idx + 1}</span>
-                                                    <div className="routine-item-info">
-                                                        <strong>{item.name}</strong>
-                                                        <span>{item.subTarget}</span>
-                                                    </div>
-                                                    <div className="routine-item-actions">
-                                                        {hasOptions && (
-                                                            <button
-                                                                type="button"
-                                                                className={`routine-opt-btn ${
-                                                                    isEditing ? "active" : ""
-                                                                }`}
-                                                                onClick={() =>
-                                                                    setEditingItemUid(
-                                                                        isEditing ? null : item.uid
-                                                                    )
-                                                                }
-                                                            >
-                                                                옵션
-                                                            </button>
-                                                        )}
-                                                        <button
-                                                            type="button"
-                                                            className="remove-set-btn"
-                                                            onClick={() =>
-                                                                handleRemoveRoutineItem(item.uid)
-                                                            }
-                                                            aria-label={`${item.name} 제거`}
-                                                        >
-                                                            ✕
-                                                        </button>
-                                                    </div>
-                                                </div>
-
-                                                {isEditing && hasOptions && (
-                                                    <div className="variant-panel compact routine-inline-opts">
-                                                        {item.baseExercise.optionGroups.map(
-                                                            (group) => (
-                                                                <div
-                                                                    key={group.id}
-                                                                    className="variant-row"
-                                                                >
-                                                                    <span className="variant-label">
-                                                                        {group.label}
-                                                                    </span>
-                                                                    <div className="variant-chip-list">
-                                                                        {group.options.map((opt) => (
-                                                                            <button
-                                                                                key={opt.id}
-                                                                                type="button"
-                                                                                className={`variant-chip ${
-                                                                                    item
-                                                                                        .variantOptions[
-                                                                                        group.id
-                                                                                    ] === opt.id
-                                                                                        ? "active"
-                                                                                        : ""
-                                                                                }`}
-                                                                                onClick={() =>
-                                                                                    handleChangeRoutineItemOption(
-                                                                                        item.uid,
-                                                                                        group.id,
-                                                                                        opt.id
-                                                                                    )
-                                                                                }
-                                                                            >
-                                                                                {opt.label}
-                                                                            </button>
-                                                                        ))}
-                                                                    </div>
-                                                                </div>
-                                                            )
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                            )}
-
-                            <button
-                                type="button"
-                                className="add-set-btn"
-                                onClick={() => setIsAddPickerOpen((prev) => !prev)}
-                            >
-                                {isAddPickerOpen
-                                    ? "닫기"
-                                    : `+ ${getPartLabel(selectedPart)} 종목 추가하기`}
-                            </button>
-
-                            {isAddPickerOpen && (
-                                <div className="routine-add-picker">
-                                    {allPartExercises.map((ex) => (
-                                        <button
-                                            key={ex.name}
-                                            type="button"
-                                            className="routine-add-option"
-                                            onClick={() => handleAddExerciseToRoutine(ex)}
+                                    return (
+                                        <div
+                                            key={routine.id}
+                                            className={`routine-select-card saved-card ${
+                                                isActive ? "active" : ""
+                                            }`}
+                                            onClick={() => handleSelectRoutine(routine, true)}
+                                            role="button"
+                                            tabIndex={0}
+                                            onKeyDown={(e) => {
+                                                if (e.key === "Enter" || e.key === " ") {
+                                                    handleSelectRoutine(routine, true);
+                                                }
+                                            }}
                                         >
-                                            <span>{ex.name}</span>
-                                            <strong>+ 추가</strong>
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-
-                            <button
-                                type="button"
-                                className="submit-btn"
-                                onClick={handleStartCurrentRoutine}
-                            >
-                                이 루틴으로 오늘 운동 시작 ({resolvedDraftItems.length}종목)
-                            </button>
-                        </div>
+                                            <div className="routine-select-top">
+                                                <span className="routine-badge saved-badge">
+                                                    ★ 내 루틴
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    className="saved-delete-btn"
+                                                    onClick={(e) =>
+                                                        handleClickDeleteSavedRoutine(e, routine)
+                                                    }
+                                                    aria-label={`${routine.title} 삭제`}
+                                                >
+                                                    삭제
+                                                </button>
+                                            </div>
+                                            <strong>{routine.title}</strong>
+                                            <p>
+                                                {partLabels || getPartLabel(routine.part)} ·{" "}
+                                                {isActive
+                                                    ? resolvedDraftItems.length
+                                                    : routine.items?.length || 0}
+                                                종목
+                                            </p>
+                                            {isActive && (
+                                                <span className="routine-card-cta">
+                                                    편집 · 시작하기 →
+                                                </span>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </section>
                     )}
-                </section>
+
+                    <section className="recommend-list-section">
+                        <div className="section-title-row">
+                            <h2>{getPartLabel(selectedPart)} 세부 타겟 루틴</h2>
+                            <span className="count-badge">{partRoutines.length}개 루틴</span>
+                        </div>
+
+                        <div className="routine-selector-grid">
+                            {partRoutines.map((routine) => {
+                                const isActive =
+                                    !selectedRoutine?.isSaved &&
+                                    selectedRoutine?.id === routine.id;
+                                return (
+                                    <button
+                                        key={routine.id}
+                                        type="button"
+                                        className={`routine-select-card ${
+                                            isActive ? "active" : ""
+                                        }`}
+                                        onClick={() => handleSelectRoutine(routine, false)}
+                                    >
+                                        <div className="routine-select-top">
+                                            <span className="routine-badge">{routine.badge}</span>
+                                            <span className="routine-count">
+                                                {isActive
+                                                    ? `${resolvedDraftItems.length}종목`
+                                                    : `${routine.items.length}종목`}
+                                            </span>
+                                        </div>
+                                        <strong>{routine.title}</strong>
+                                        <p>{routine.focus}</p>
+                                        {isActive && (
+                                            <span className="routine-card-cta">
+                                                구성 편집 · 시작하기 →
+                                            </span>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </section>
+                </>
             )}
 
-            {/* ===== 모드 2: 개별 종목 탐색 ===== */}
+            {mode === "routine" && selectedRoutine && !isRoutineSheetOpen && (
+                <div
+                    key={`${selectedRoutine.isSaved ? "saved" : "preset"}_${selectedRoutine.id}`}
+                    className="routine-floating-bar"
+                    onClick={() => {
+                        setAddPickerPart(selectedRoutine.part || selectedPart);
+                        setIsSaveBoxOpen(false);
+                        setIsRoutineSheetOpen(true);
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                            setAddPickerPart(selectedRoutine.part || selectedPart);
+                            setIsSaveBoxOpen(false);
+                            setIsRoutineSheetOpen(true);
+                        }
+                    }}
+                >
+                    <div className="floating-bar-info">
+                        <span className="floating-bar-sub">
+                            {selectedRoutine.isSaved ? "★ 내 루틴" : getPartLabel(selectedPart)} ·{" "}
+                            {resolvedDraftItems.length}종목 구성
+                        </span>
+                        <strong>{selectedRoutine.title}</strong>
+                    </div>
+                    <span className="floating-bar-cta">편집 · 시작 ▲</span>
+                </div>
+            )}
+
+            <BottomSheet
+                isOpen={isRoutineSheetOpen}
+                onClose={() => {
+                    setIsRoutineSheetOpen(false);
+                    setIsSaveBoxOpen(false);
+                }}
+                title={selectedRoutine?.title || "루틴 편집"}
+                subtitle={
+                    selectedRoutine?.isSaved
+                        ? "저장된 내 루틴을 수정하거나 오늘 운동으로 시작하세요."
+                        : selectedRoutine?.focus
+                }
+                footer={
+                    <div className="sheet-footer-actions">
+                        <button
+                            type="button"
+                            className="secondary-sheet-btn"
+                            onClick={handleOpenSaveBox}
+                        >
+                            {isSaveBoxOpen
+                                ? "저장 닫기"
+                                : selectedRoutine?.isSaved
+                                  ? "변경 저장"
+                                  : "내 루틴 저장"}
+                        </button>
+                        <button
+                            type="button"
+                            className="submit-btn"
+                            onClick={handleStartCurrentRoutine}
+                        >
+                            운동 시작 ({resolvedDraftItems.length})
+                        </button>
+                    </div>
+                }
+            >
+                <div className="routine-sheet-content">
+                    {isSaveBoxOpen && (
+                        <div className="save-routine-box">
+                            <label htmlFor="save-routine-title">저장할 루틴 이름</label>
+                            <input
+                                id="save-routine-title"
+                                type="text"
+                                placeholder="예: 가슴+삼두 A루틴"
+                                value={saveTitle}
+                                onChange={(e) => setSaveTitle(e.target.value)}
+                                autoFocus
+                            />
+                            <div className="save-routine-actions">
+                                {selectedRoutine?.isSaved ? (
+                                    <>
+                                        <button
+                                            type="button"
+                                            className="save-routine-sub-btn"
+                                            disabled={isSavingRoutine}
+                                            onClick={() => handleConfirmSaveRoutine(true)}
+                                        >
+                                            새 루틴으로 저장
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="save-routine-confirm-btn"
+                                            disabled={isSavingRoutine}
+                                            onClick={() => handleConfirmSaveRoutine(false)}
+                                        >
+                                            {isSavingRoutine ? "저장 중..." : "현재 루틴 덮어쓰기"}
+                                        </button>
+                                    </>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className="save-routine-confirm-btn"
+                                        disabled={isSavingRoutine}
+                                        onClick={() => handleConfirmSaveRoutine(true)}
+                                    >
+                                        {isSavingRoutine ? "저장 중..." : "내 루틴으로 저장"}
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {previewBreakdown.length > 0 && (
+                        <div className="sheet-muscle-summary">
+                            {previewBreakdown.slice(0, 5).map((item) => (
+                                <span key={item.key} className={`ratio-pill lv${item.level}`}>
+                                    <span className={`legend-dot lv${item.level}`} />
+                                    {item.label} <strong>{item.pct}%</strong>
+                                </span>
+                            ))}
+                        </div>
+                    )}
+
+                    <div className="routine-builder-head">
+                        <div>
+                            <h3>담긴 운동 ({resolvedDraftItems.length}종목)</h3>
+                            <span>순서 변경 · 기구/그립 교체 · 종목 추가가 가능합니다.</span>
+                        </div>
+                        <button
+                            type="button"
+                            className="routine-reset-btn"
+                            onClick={handleResetRoutineDraft}
+                        >
+                            초기화
+                        </button>
+                    </div>
+
+                    {resolvedDraftItems.length === 0 ? (
+                        <p className="empty-text">
+                            담긴 운동이 없습니다. 아래 + 종목 추가로 운동을 넣어보세요.
+                        </p>
+                    ) : (
+                        <ul className="routine-item-list">
+                            {resolvedDraftItems.map((item, idx) => {
+                                const hasOptions =
+                                    item.baseExercise?.optionGroups?.length > 0;
+                                const isEditing = editingItemUid === item.uid;
+
+                                return (
+                                    <li key={item.uid} className="routine-item-row">
+                                        <div className="routine-item-main">
+                                            <div className="routine-order-controls">
+                                                <button
+                                                    type="button"
+                                                    className="order-move-btn"
+                                                    disabled={idx === 0}
+                                                    onClick={() => handleMoveRoutineItem(idx, -1)}
+                                                    aria-label="위로 이동"
+                                                >
+                                                    ▲
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="order-move-btn"
+                                                    disabled={idx === resolvedDraftItems.length - 1}
+                                                    onClick={() => handleMoveRoutineItem(idx, 1)}
+                                                    aria-label="아래로 이동"
+                                                >
+                                                    ▼
+                                                </button>
+                                            </div>
+                                            <div className="routine-item-info">
+                                                <strong>{item.name}</strong>
+                                                <span>
+                                                    {getPartLabel(item.part)} · {item.subTarget}
+                                                </span>
+                                            </div>
+                                            <div className="routine-item-actions">
+                                                {hasOptions && (
+                                                    <button
+                                                        type="button"
+                                                        className={`routine-opt-btn ${
+                                                            isEditing ? "active" : ""
+                                                        }`}
+                                                        onClick={() =>
+                                                            setEditingItemUid(
+                                                                isEditing ? null : item.uid
+                                                            )
+                                                        }
+                                                    >
+                                                        옵션
+                                                    </button>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    className="remove-set-btn"
+                                                    onClick={() =>
+                                                        handleRemoveRoutineItem(item.uid)
+                                                    }
+                                                    aria-label={`${item.name} 제거`}
+                                                >
+                                                    ✕
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        {isEditing && hasOptions && (
+                                            <div className="variant-panel compact routine-inline-opts">
+                                                {item.baseExercise.optionGroups.map((group) => (
+                                                    <div key={group.id} className="variant-row">
+                                                        <span className="variant-label">
+                                                            {group.label}
+                                                        </span>
+                                                        <div className="variant-chip-list">
+                                                            {group.options.map((opt) => (
+                                                                <button
+                                                                    key={opt.id}
+                                                                    type="button"
+                                                                    className={`variant-chip ${
+                                                                        item.variantOptions[
+                                                                            group.id
+                                                                        ] === opt.id
+                                                                            ? "active"
+                                                                            : ""
+                                                                    }`}
+                                                                    onClick={() =>
+                                                                        handleChangeRoutineItemOption(
+                                                                            item.uid,
+                                                                            group.id,
+                                                                            opt.id
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    {opt.label}
+                                                                </button>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
+
+                    <button
+                        type="button"
+                        className="add-set-btn"
+                        onClick={() => setIsAddPickerOpen((prev) => !prev)}
+                    >
+                        {isAddPickerOpen ? "닫기" : "+ 종목 추가하기 (다른 부위 혼합 가능)"}
+                    </button>
+
+                    {isAddPickerOpen && (
+                        <div className="routine-add-picker">
+                            <div className="picker-part-chips">
+                                {WORKOUT_PARTS.map((p) => (
+                                    <button
+                                        key={p.id}
+                                        type="button"
+                                        className={`variant-chip ${
+                                            addPickerPart === p.id ? "active" : ""
+                                        }`}
+                                        onClick={() => setAddPickerPart(p.id)}
+                                    >
+                                        {p.label}
+                                    </button>
+                                ))}
+                            </div>
+                            {addPickerExercises.map((ex) => (
+                                <button
+                                    key={ex.name}
+                                    type="button"
+                                    className="routine-add-option"
+                                    onClick={() => handleAddExerciseToRoutine(ex)}
+                                >
+                                    <span>{ex.name}</span>
+                                    <strong>+ 추가</strong>
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            </BottomSheet>
+
             {mode === "single" && (
                 <section className="recommend-list-section">
                     <div className="section-title-row">
