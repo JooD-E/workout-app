@@ -3004,8 +3004,9 @@ button, input {
 }
 
 .pr-board-title strong {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
+    color: var(--text-main);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3025,13 +3026,14 @@ button, input {
 }
 
 .pr-board-right strong {
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 800;
     color: var(--accent);
 }
 
 .pr-board-right span {
     font-size: 10px;
+    font-weight: 600;
     color: var(--text-sub);
 }
 
@@ -4040,6 +4042,8 @@ button, input {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-color);
 }
 
 .day-goal-progress-head {
@@ -4057,6 +4061,491 @@ button, input {
 
 .day-progress-track {
     height: 6px;
+}
+
+
+/* =========================================================
+   히스토리 일별 기록 위계 개편 & 성장 그래프 검색·필터·그룹핑
+   ========================================================= */
+.history-section-title-group {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.history-date-count {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+.day-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.day-kpi-box {
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    border-radius: 11px;
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+.day-kpi-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+.day-kpi-value {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.day-kpi-value small {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+    margin-left: 2px;
+}
+
+.history-group-list,
+.pr-group-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.history-part-group,
+.pr-part-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.history-part-group-head {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 2px;
+}
+
+.history-part-group-title {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--accent);
+    white-space: nowrap;
+}
+
+.history-part-group-count {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-sub);
+    background-color: var(--bg-elevated);
+    padding: 1px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.history-part-group-line {
+    flex: 1;
+    height: 1px;
+    background-color: var(--border-color);
+}
+
+.history-record-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 14px 15px;
+}
+
+.history-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 28px;
+}
+
+.history-card-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+}
+
+.history-card-name {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.35;
+    word-break: keep-all;
+}
+
+.history-card-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.history-card-volume {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-sub);
+    white-space: nowrap;
+}
+
+/* 성장 그래프 검색창 & 부위 필터 */
+.growth-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.growth-search-icon {
+    position: absolute;
+    left: 12px;
+    color: var(--text-sub);
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+}
+
+.growth-search-input {
+    width: 100%;
+    padding: 10px 34px 10px 36px;
+    border-radius: 11px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-app);
+    color: var(--text-main);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s ease;
+}
+
+.growth-search-input:focus {
+    border-color: var(--accent);
+}
+
+.growth-search-input::placeholder {
+    color: var(--text-sub);
+}
+
+.growth-search-clear {
+    position: absolute;
+    right: 8px;
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 50%;
+    background-color: var(--bg-elevated);
+    color: var(--text-sub);
+    font-size: 11px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.growth-part-filters {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+}
+
+.growth-part-filters::-webkit-scrollbar {
+    display: none;
+}
+
+.growth-part-chip {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-app);
+    color: var(--text-sub);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.growth-part-chip.active {
+    border-color: var(--accent);
+    background-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.pr-empty-search {
+    padding: 24px 14px;
+    text-align: center;
+    border-radius: 12px;
+    border: 1px dashed var(--border-color);
+    background-color: var(--bg-app);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.pr-empty-search p {
+    font-size: 13px;
+    color: var(--text-sub);
+}
+
+.pr-reset-btn {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-elevated);
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+
+/* 입력 시트: 종목 선택 자동 접힘 요약 바 & 확장 리스트 */
+.selected-exercise-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.selected-exercise-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 13px;
+    border-radius: 13px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--accent);
+}
+
+.selected-exercise-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.selected-exercise-name {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.selected-exercise-change-btn {
+    flex-shrink: 0;
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-elevated);
+    color: var(--text-main);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.selected-exercise-change-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.picker-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.exercise-scroll-list.expanded {
+    max-height: 290px;
+}
+
+
+/* 목표 해제 버튼 & 무게 계산 안내 문구 */
+.goal-clear-btn {
+    width: 100%;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background-color: transparent;
+    color: var(--text-sub);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.goal-clear-btn:hover {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.weight-load-guide {
+    display: block;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background-color: var(--accent-soft);
+    color: var(--text-main);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.4;
+    word-break: keep-all;
+}
+
+
+/* 종합 달성도 3분할 미니 칩 & 홈 화면 콤팩트 운동 목록 */
+.goal-score-chips {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+
+.goal-score-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background-color: var(--bg-app);
+    border: 1px solid var(--border-color);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+}
+
+.goal-score-chip strong {
+    color: var(--text-main);
+    font-weight: 800;
+}
+
+.home-compact-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.home-compact-group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.home-compact-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.home-compact-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 13px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.home-compact-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.home-compact-title-wrap {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+}
+
+.home-compact-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.3;
+    word-break: keep-all;
+}
+
+.home-compact-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.compact-action-btn {
+    padding: 4px 8px;
+    border-radius: 7px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-elevated);
+    color: var(--text-sub);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.compact-action-btn:hover {
+    border-color: var(--accent);
+    color: var(--text-main);
+}
+
+.compact-action-btn.danger:hover {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.home-compact-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.home-compact-detail {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-sub);
+    line-height: 1.35;
+}
+
+.home-compact-vol {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 /* =========================================================

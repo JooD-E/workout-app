@@ -43,9 +43,14 @@ function App() {
     const [savedRoutines, setSavedRoutines] = useState([]);
     const [goalProfile, setGoalProfile] = useState(null);
     const [profileLoaded, setProfileLoaded] = useState(false);
+    const ONBOARDING_REMINDER_MS = 3 * 24 * 60 * 60 * 1000; // 3일 쿨타임
     const [onboardingSkipped, setOnboardingSkipped] = useState(() => {
         try {
-            return sessionStorage.getItem("workout_onboarding_skipped") === "1";
+            const dismissedAt = Number(
+                localStorage.getItem("workout_onboarding_dismissed_at") || 0
+            );
+            if (!dismissedAt) return false;
+            return Date.now() - dismissedAt < ONBOARDING_REMINDER_MS;
         } catch {
             return false;
         }
@@ -222,6 +227,37 @@ function App() {
         } catch (error) {
             console.error("목표 설정 저장 실패:", error);
             showToast("목표 저장에 실패했습니다.");
+        }
+    };
+
+    const handleClearGoalProfile = async () => {
+        if (!user) return;
+        try {
+            const ref = doc(db, "users", user.uid, "settings", "profile");
+            const cleared = {
+                ...(goalProfile || {}),
+                goalType: "",
+                dailyTargetSets: 0,
+                weeklyTargetDays: 0,
+                themeColor: "auto",
+                updatedAt: new Date().toISOString()
+            };
+            await setDoc(ref, cleared, { merge: true });
+            setGoalProfile(cleared);
+            setOnboardingSkipped(true);
+            try {
+                localStorage.setItem(
+                    "workout_onboarding_dismissed_at",
+                    String(Date.now())
+                );
+                localStorage.setItem(`workout_theme_${user.uid}`, "auto");
+            } catch {
+                // ignore
+            }
+            showToast("운동 목표가 해제되었습니다.");
+        } catch (error) {
+            console.error("목표 해제 실패:", error);
+            showToast("목표 해제에 실패했습니다.");
         }
     };
 
@@ -551,14 +587,17 @@ function App() {
     const handleSkipOnboarding = () => {
         setOnboardingSkipped(true);
         try {
-            sessionStorage.setItem("workout_onboarding_skipped", "1");
+            localStorage.setItem(
+                "workout_onboarding_dismissed_at",
+                String(Date.now())
+            );
         } catch {
             // ignore
         }
     };
 
     const showOnboarding = Boolean(
-        user && profileLoaded && !goalProfile && !onboardingSkipped
+        user && profileLoaded && !goalProfile?.goalType && !onboardingSkipped
     );
 
     const todayRecords = records.filter((item) => item.date === today);
@@ -706,6 +745,7 @@ function App() {
                     <GoalTab
                         goalProfile={goalProfile}
                         onSaveGoalProfile={handleSaveGoalProfile}
+                        onClearGoalProfile={handleClearGoalProfile}
                         goals={goals}
                         records={records}
                         onOpenGoalModal={() => setIsGoalModalOpen(true)}

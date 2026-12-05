@@ -26,8 +26,8 @@ export const RIR_LEVELS = [
         id: "warmup",
         label: "가볍게",
         shortLabel: "웜업",
-        sub: "웜업 · 여유 있음 (RPE ≤6)",
-        effectiveWeight: 0.5,
+        sub: "웜업 · 달성도 미포함 (RPE ≤6)",
+        effectiveWeight: 0,
         stimulusPct: 45
     },
     {
@@ -209,10 +209,18 @@ export function formatWorkoutDetail(item) {
                 Number(s.reps || 0) === Number(first.reps || 0)
         );
 
+        const lowerName = String(item?.name || "").toLowerCase();
+        const isAssist =
+            lowerName.includes("어시스트") ||
+            lowerName.includes("assist") ||
+            lowerName.includes("보조 풀업") ||
+            lowerName.includes("보조 딥스");
+        const wPrefix = isAssist ? "보조 " : "";
+
         if (allSame) {
             const w = Number(first.weight || 0);
             return w > 0
-                ? `${w}kg x ${first.reps}회 x ${details.length}세트`
+                ? `${wPrefix}${w}kg x ${first.reps}회 x ${details.length}세트`
                 : `맨몸 x ${first.reps}회 x ${details.length}세트`;
         }
 

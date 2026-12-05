@@ -4,12 +4,22 @@ import {
     formatWorkoutDetail,
     getRirConfig
 } from "../data/recommendData";
-import { calcRecordVolume, getPrRecordIds, calcEffectiveSets } from "../utils/workoutAnalytics";
+import {
+    calcRecordVolume,
+    getPrRecordIds,
+    calcDailyGoalScore
+} from "../utils/workoutAnalytics";
 import { GOAL_PRESETS } from "../data/goalGuides";
 import { calcDailyCalorieSummary } from "../utils/calories";
 import GrowthChartCard from "../components/GrowthChartCard";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+const PART_ORDER = ["chest", "back", "legs", "shoulders", "arms", "core", "cardio"];
+
+function getPartOrderIndex(part) {
+    const idx = PART_ORDER.indexOf(part);
+    return idx === -1 ? 99 : idx;
+}
 
 function formatDateKey(year, monthIndex, day) {
     const mm = String(monthIndex + 1).padStart(2, "0");
@@ -33,7 +43,11 @@ function HistoryTab({
         return new Date(y, m - 1, 1);
     });
 
-    const prIds = useMemo(() => getPrRecordIds(records), [records]);
+    const bodyWeightKg = Number(goalProfile?.weightKg) || 70;
+    const prIds = useMemo(
+        () => getPrRecordIds(records, bodyWeightKg),
+        [records, bodyWeightKg]
+    );
 
     const year = currentMonth.getFullYear();
     const month = currentMonth.getMonth();
@@ -57,8 +71,9 @@ function HistoryTab({
         : 0;
     const weeklyTargetDays = goalProfile?.weeklyTargetDays || 0;
 
-    // 날짜별 유효 세트 합계 맵 (캘린더 점 2단계 구분용)
-    const dailyEffectiveSetsMap = useMemo(() => {
+    // 날짜별 종합 달성도 맵 (캘린더 점 2단계 구분용: 80% 이상 달성)
+    const dailyGoalScoreMap = useMemo(() => {
+        if (!hasGoalProfile || dailyTargetSets <= 0) return {};
         const grouped = {};
         records.forEach((item) => {
             if (!item.date) return;
@@ -67,10 +82,20 @@ function HistoryTab({
         });
         const result = {};
         Object.entries(grouped).forEach(([dateKey, list]) => {
-            result[dateKey] = calcEffectiveSets(list);
+            const cals = calcDailyCalorieSummary(list, goalProfile);
+            const score = calcDailyGoalScore({
+                targetRecords: list,
+                allRecords: records,
+                goalProfile,
+                dailyTargetSets,
+                totalKcal: cals.totalKcal,
+                targetDate: dateKey,
+                bodyWeightKg
+            });
+            result[dateKey] = score ? score.totalScore : 0;
         });
         return result;
-    }, [records]);
+    }, [records, hasGoalProfile, dailyTargetSets, goalProfile, bodyWeightKg]);
 
     const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}`;
     const monthlyWorkoutDays = [...workoutDateSet].filter((dateStr) =>
@@ -92,7 +117,7 @@ function HistoryTab({
         (item) => item.date === selectedDate
     );
     const selectedVolume = selectedRecords.reduce(
-        (sum, item) => sum + calcRecordVolume(item),
+        (sum, item) => sum + calcRecordVolume(item, bodyWeightKg),
         0
     );
     const selectedSets = selectedRecords.reduce(
@@ -100,18 +125,45 @@ function HistoryTab({
             item.category === "cardio" ? sum : sum + Number(item.sets || 0),
         0
     );
-    const selectedEffectiveSets = calcEffectiveSets(selectedRecords);
-    const selectedGoalProgress =
-        hasGoalProfile && dailyTargetSets > 0
-            ? Math.min(100, Math.round((selectedEffectiveSets / dailyTargetSets) * 100))
-            : 0;
     const selectedCalories = calcDailyCalorieSummary(
         selectedRecords,
         goalProfile
     );
-    const selectedParts = [
-        ...new Set(selectedRecords.map((item) => item.part).filter(Boolean))
-    ];
+    const selectedGoalScore = useMemo(
+        () =>
+            calcDailyGoalScore({
+                targetRecords: selectedRecords,
+                allRecords: records,
+                goalProfile,
+                dailyTargetSets,
+                totalKcal: selectedCalories.totalKcal,
+                targetDate: selectedDate,
+                bodyWeightKg
+            }),
+        [
+            selectedRecords,
+            records,
+            goalProfile,
+            dailyTargetSets,
+            selectedCalories.totalKcal,
+            selectedDate,
+            bodyWeightKg
+        ]
+    );
+    const selectedGoalProgress = selectedGoalScore
+        ? selectedGoalScore.totalScore
+        : 0;
+    const groupedSelectedRecords = useMemo(() => {
+        const map = {};
+        selectedRecords.forEach((item) => {
+            const p = item.part || (item.category === "cardio" ? "cardio" : "etc");
+            if (!map[p]) map[p] = [];
+            map[p].push(item);
+        });
+        return Object.entries(map).sort(
+            ([a], [b]) => getPartOrderIndex(a) - getPartOrderIndex(b)
+        );
+    }, [selectedRecords]);
 
     const handlePrevMonth = () => {
         setCurrentMonth(new Date(year, month - 1, 1));
@@ -177,7 +229,7 @@ function HistoryTab({
             </header>
 
             {viewMode === "growth" ? (
-                <GrowthChartCard records={records} />
+                <GrowthChartCard records={records} bodyWeightKg={bodyWeightKg} />
             ) : (
                 <>
                     <section className="weekly-card">
@@ -312,8 +364,7 @@ function HistoryTab({
                                 const isGoalMet =
                                     hasGoalProfile &&
                                     dailyTargetSets > 0 &&
-                                    (dailyEffectiveSetsMap[dateKey] || 0) >=
-                                        dailyTargetSets;
+                                    (dailyGoalScoreMap[dateKey] || 0) >= 80;
                                 const isSelected = dateKey === selectedDate;
                                 const isToday = dateKey === today;
 
@@ -351,7 +402,12 @@ function HistoryTab({
 
                     <section className="history-detail-section">
                         <div className="section-title-row">
-                            <h2>{selectedDate} 운동 기록</h2>
+                            <div className="history-section-title-group">
+                                <h2>{selectedDate}</h2>
+                                <span className="history-date-count">
+                                    · {selectedRecords.length}종목
+                                </span>
+                            </div>
                             <button
                                 type="button"
                                 className="add-date-btn"
@@ -359,9 +415,6 @@ function HistoryTab({
                             >
                                 + 기록 추가
                             </button>
-                            <span className="count-badge">
-                                {selectedRecords.length}개
-                            </span>
                         </div>
 
                         {selectedRecords.length === 0 ? (
@@ -372,32 +425,39 @@ function HistoryTab({
                         ) : (
                             <>
                                 <div className="day-summary-bar">
-                                    <div className="day-summary-stats">
-                                        <span>
-                                            총 볼륨{" "}
-                                            <strong>
-                                                {selectedVolume.toLocaleString()}kg
+                                    <div className="day-kpi-grid">
+                                        <div className="day-kpi-box">
+                                            <span className="day-kpi-label">총 볼륨</span>
+                                            <strong className="day-kpi-value">
+                                                {selectedVolume.toLocaleString()}
+                                                <small>kg</small>
                                             </strong>
-                                        </span>
-                                        <span>
-                                            총 세트 <strong>{selectedSets}세트</strong>
-                                        </span>
-                                        {selectedCalories.totalKcal > 0 && (
-                                            <span>
-                                                소비{" "}
-                                                <strong>
-                                                    약 {selectedCalories.totalKcal.toLocaleString()} kcal
-                                                </strong>
-                                            </span>
-                                        )}
+                                        </div>
+                                        <div className="day-kpi-box">
+                                            <span className="day-kpi-label">총 세트</span>
+                                            <strong className="day-kpi-value">
+                                                {selectedSets}
+                                                <small>세트</small>
+                                            </strong>
+                                        </div>
+                                        <div className="day-kpi-box">
+                                            <span className="day-kpi-label">소비 칼로리</span>
+                                            <strong className="day-kpi-value">
+                                                {selectedCalories.totalKcal > 0
+                                                    ? selectedCalories.totalKcal.toLocaleString()
+                                                    : "-"}
+                                                {selectedCalories.totalKcal > 0 && (
+                                                    <small>kcal</small>
+                                                )}
+                                            </strong>
+                                        </div>
                                     </div>
-                                    {hasGoalProfile && dailyTargetSets > 0 && (
+
+                                    {hasGoalProfile && selectedGoalScore && (
                                         <div className="day-goal-progress">
                                             <div className="day-goal-progress-head">
-                                                <span>일일 목표 달성도</span>
-                                                <strong>
-                                                    {selectedEffectiveSets} / {dailyTargetSets}세트 ({selectedGoalProgress}%)
-                                                </strong>
+                                                <span>일일 종합 달성도</span>
+                                                <strong>{selectedGoalProgress}%</strong>
                                             </div>
                                             <div className="progress-track day-progress-track">
                                                 <div
@@ -405,77 +465,122 @@ function HistoryTab({
                                                     style={{ width: `${selectedGoalProgress}%` }}
                                                 />
                                             </div>
+                                            <div className="goal-score-chips">
+                                                <span className="goal-score-chip">
+                                                    볼륨{" "}
+                                                    <strong>{selectedGoalScore.volumeScore}</strong>
+                                                    /40
+                                                </span>
+                                                <span className="goal-score-chip">
+                                                    강도(PR){" "}
+                                                    <strong>{selectedGoalScore.intensityScore}</strong>
+                                                    /40
+                                                </span>
+                                                <span className="goal-score-chip">
+                                                    {selectedGoalScore.bonusLabel}{" "}
+                                                    <strong>{selectedGoalScore.bonusScore}</strong>
+                                                    /20
+                                                </span>
+                                            </div>
                                         </div>
                                     )}
-                                    <div className="active-part-tags">
-                                        {selectedParts.map((partId) => (
-                                            <span key={partId} className="part-badge">
-                                                {getPartLabel(partId)}
-                                            </span>
-                                        ))}
-                                    </div>
                                 </div>
 
-                                <ul className="record-list">
-                                    {selectedRecords.map((item) => {
-                                        const rirCfg = getRirConfig(item.effortLevel);
-                                        return (
-                                            <li key={item.id} className="record-item">
-                                                <div className="record-info">
-                                                    <div className="record-meta">
-                                                        <span
-                                                            className={`part-badge ${
-                                                                item.category === "cardio"
-                                                                    ? "cardio-badge"
-                                                                    : ""
-                                                            }`}
-                                                        >
-                                                            {getPartLabel(item.part)}
-                                                        </span>
-                                                        {item.category !== "cardio" &&
-                                                            item.effortLevel &&
-                                                            item.effortLevel !== "hard" && (
-                                                                <span
-                                                                    className={`effort-badge ${item.effortLevel}`}
-                                                                >
-                                                                    {rirCfg.shortLabel}
-                                                                </span>
-                                                            )}
-                                                        {prIds.has(item.id) && (
-                                                            <span className="pr-badge">🏆 PR</span>
-                                                        )}
-                                                        <span className="record-date">
-                                                            {item.date}
-                                                        </span>
-                                                    </div>
-                                                    <strong className="record-name">
-                                                        {item.name}
-                                                    </strong>
-                                                    <span className="record-detail">
-                                                        {formatWorkoutDetail(item)}
-                                                    </span>
-                                                </div>
+                                <div className="history-group-list">
+                                    {groupedSelectedRecords.map(([partId, items]) => (
+                                        <div key={partId} className="history-part-group">
+                                            <div className="history-part-group-head">
+                                                <span className="history-part-group-title">
+                                                    {getPartLabel(partId)}
+                                                </span>
+                                                <span className="history-part-group-count">
+                                                    {items.length}
+                                                </span>
+                                                <span className="history-part-group-line" />
+                                            </div>
 
-                                                <div className="record-actions">
-                                                    <button
-                                                        type="button"
-                                                        className="edit-btn"
-                                                        onClick={() => onEdit(item)}
-                                                    >
-                                                        수정
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className="delete-btn"
-                                                        onClick={() => onRequestDelete(item)}
-                                                    >
-                                                        삭제
-                                                    </button>
-                                                </div>
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
+                                            <ul className="record-list">
+                                                {items.map((item) => {
+                                                    const rirCfg = getRirConfig(item.effortLevel);
+                                                    const itemVolume =
+                                                        item.category === "cardio"
+                                                            ? 0
+                                                            : calcRecordVolume(item, bodyWeightKg);
+                                                    const hasEffortBadge =
+                                                        item.category !== "cardio" &&
+                                                        item.effortLevel &&
+                                                        item.effortLevel !== "hard";
+                                                    const isPr = prIds.has(item.id);
+
+                                                    return (
+                                                        <li
+                                                            key={item.id}
+                                                            className="record-item history-record-card"
+                                                        >
+                                                            <div className="history-card-top">
+                                                                <div className="history-card-badges">
+                                                                    {isPr && (
+                                                                        <span className="pr-badge">
+                                                                            🏆 PR
+                                                                        </span>
+                                                                    )}
+                                                                    {hasEffortBadge && (
+                                                                        <span
+                                                                            className={`effort-badge ${item.effortLevel}`}
+                                                                        >
+                                                                            {rirCfg.shortLabel}
+                                                                        </span>
+                                                                    )}
+                                                                    {item.category === "cardio" && (
+                                                                        <span className="part-badge cardio-badge">
+                                                                            유산소
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+
+                                                                <div className="record-actions">
+                                                                    <button
+                                                                        type="button"
+                                                                        className="edit-btn"
+                                                                        onClick={() => onEdit(item)}
+                                                                    >
+                                                                        수정
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        className="delete-btn"
+                                                                        onClick={() =>
+                                                                            onRequestDelete(item)
+                                                                        }
+                                                                    >
+                                                                        삭제
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+
+                                                            <strong className="record-name history-card-name">
+                                                                {item.name}
+                                                            </strong>
+
+                                                            <div className="history-card-bottom">
+                                                                <span className="record-detail">
+                                                                    {formatWorkoutDetail(item)}
+                                                                </span>
+                                                                {itemVolume > 0 && (
+                                                                    <span className="history-card-volume">
+                                                                        볼륨{" "}
+                                                                        {itemVolume.toLocaleString()}
+                                                                        kg
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        </li>
+                                                    );
+                                                })}
+                                            </ul>
+                                        </div>
+                                    ))}
+                                </div>
                             </>
                         )}
                     </section>

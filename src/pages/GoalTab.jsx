@@ -21,6 +21,7 @@ const RIR_EXPLORE_GUIDE = {
 function GoalTab({
     goalProfile,
     onSaveGoalProfile,
+    onClearGoalProfile,
     goals,
     records,
     onOpenGoalModal,
@@ -73,7 +74,7 @@ function GoalTab({
     const hrRange = calcTargetHeartRate(computedAge || "", currentPreset);
 
     const autoEstimatedList = useMemo(
-        () => getAutoEstimated1RMList(records, 4),
+        () => getAutoEstimated1RMList(records, 4, Number(goalProfile?.weightKg) || 70),
         [records]
     );
 
@@ -131,7 +132,7 @@ function GoalTab({
             );
         });
         if (matched.length === 0) return 0;
-        return Math.max(...matched.map((r) => calcRecord1RM(r)));
+        return Math.max(...matched.map((r) => calcRecord1RM(r, Number(goalProfile?.weightKg) || 70)));
     };
 
     return (
@@ -236,10 +237,20 @@ function GoalTab({
                 <button type="submit" className="submit-btn" disabled={isSaving}>
                     {isSaving
                         ? "저장 중..."
-                        : goalProfile
+                        : goalProfile?.goalType
                           ? "목표 · 신체 정보 업데이트"
                           : "이 목표로 시작하기"}
                 </button>
+
+                {goalProfile?.goalType && onClearGoalProfile && (
+                    <button
+                        type="button"
+                        className="goal-clear-btn"
+                        onClick={onClearGoalProfile}
+                    >
+                        목표 해제 (자유 기록 모드로 전환)
+                    </button>
+                )}
             </form>
 
             <section className="goal-card">

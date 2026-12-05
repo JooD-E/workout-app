@@ -5,7 +5,8 @@ import {
     RECOMMEND_EXERCISES,
     PART_TO_MUSCLES,
     RIR_LEVELS,
-    getRirConfig
+    getRirConfig,
+    getPartLabel
 } from "../data/recommendData";
 import { GOAL_PRESETS, DEFAULT_GOAL_PROFILE } from "../data/goalGuides";
 import {
@@ -19,6 +20,11 @@ import {
     inferEmgRatioFromKeywords,
     findSimilarExercises
 } from "../utils/textMatcher";
+import {
+    isAssistedExercise,
+    isBilateralDumbbellExercise,
+    getEffectiveWeightForLoad
+} from "../utils/workoutAnalytics";
 import {
     CARDIO_TYPES,
     CARDIO_INTENSITIES,
@@ -96,6 +102,7 @@ function AddWorkoutSheet({
     const [variantOptions, setVariantOptions] = useState({});
     const [isBodyweight, setIsBodyweight] = useState(false);
     const [effortLevel, setEffortLevel] = useState("hard");
+    const [isPickerOpen, setIsPickerOpen] = useState(true);
     const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
     const [setRows, setSetRows] = useState(() =>
         buildDefaultSetRows(currentPreset)
@@ -243,6 +250,7 @@ function AddWorkoutSheet({
             setIsBodyweight(allBodyweight);
             setSetRows(buildRowsFromRecord(editingRecord, allBodyweight));
             setLoadedHistoryDate(null);
+            setIsPickerOpen(false);
         } else if (prefill) {
             setWorkoutCategory("weight");
             const targetPart = prefill.part || "chest";
@@ -266,6 +274,7 @@ function AddWorkoutSheet({
                 setVariantOptions(opts);
                 setIsBodyweight(bw);
                 applySmartSetRows(resolved.name, bw);
+                setIsPickerOpen(false);
             } else {
                 const bw = Boolean(prefill.isBodyweight);
                 setIsCustomName(Boolean(prefill.name));
@@ -274,6 +283,7 @@ function AddWorkoutSheet({
                 setVariantOptions({});
                 setIsBodyweight(bw);
                 applySmartSetRows(prefill.name, bw);
+                setIsPickerOpen(!prefill.name);
             }
         } else {
             setWorkoutCategory("weight");
@@ -286,6 +296,7 @@ function AddWorkoutSheet({
             setIsBodyweight(false);
             setEffortLevel("hard");
             setIsAdvancedOpen(false);
+            setIsPickerOpen(true);
             setSetRows(buildDefaultSetRows(currentPreset));
             setLoadedHistoryDate(null);
 
@@ -339,6 +350,7 @@ function AddWorkoutSheet({
         setBaseName(exercise.name);
         setVariantOptions(defaults);
         setIsBodyweight(bw);
+        setIsPickerOpen(false);
 
         if (!editingRecord) {
             applySmartSetRows(resolved.name, bw);
@@ -363,6 +375,7 @@ function AddWorkoutSheet({
             setIsBodyweight(bw);
             setSetRows(buildRowsFromRecord(rec, bw));
             setLoadedHistoryDate(rec.date || "최근");
+            setIsPickerOpen(false);
         }
     };
 
@@ -423,6 +436,7 @@ function AddWorkoutSheet({
         setCustomMuscleChips([]);
         setVariantOptions({});
         setLoadedHistoryDate(null);
+        setIsPickerOpen(true);
     };
 
     const handleToggleBodyweight = () => {
@@ -548,10 +562,20 @@ function AddWorkoutSheet({
         const bestSet = resolvedSets.reduce((best, cur) => {
             if (cur.weight > 0 && best.weight <= 0) return cur;
             if (cur.weight <= 0 && best.weight > 0) return best;
+            const bestEff = getEffectiveWeightForLoad(
+                best.weight,
+                finalName,
+                weightInfo.weightKg
+            );
+            const curEff = getEffectiveWeightForLoad(
+                cur.weight,
+                finalName,
+                weightInfo.weightKg
+            );
             const bestScore =
-                best.weight > 0 ? best.weight * (1 + best.reps / 30) : best.reps;
+                bestEff > 0 ? bestEff * (1 + best.reps / 30) : best.reps;
             const curScore =
-                cur.weight > 0 ? cur.weight * (1 + cur.reps / 30) : cur.reps;
+                curEff > 0 ? curEff * (1 + cur.reps / 30) : cur.reps;
             return curScore > bestScore ? cur : best;
         }, resolvedSets[0]);
 
@@ -604,6 +628,21 @@ function AddWorkoutSheet({
         }
     };
 
+    const selectedDisplayName = isCustomName
+        ? customName.trim()
+        : resolvedExercise?.name || "";
+    const isAssistedSelected = isAssistedExercise(selectedDisplayName);
+    const isBilateralDbSelected =
+        !isAssistedSelected && isBilateralDumbbellExercise(selectedDisplayName);
+    const isUnilateralDbSelected =
+        !isAssistedSelected &&
+        !isBilateralDbSelected &&
+        (selectedDisplayName.toLowerCase().includes("덤벨") ||
+            selectedDisplayName.toLowerCase().includes("dumbbell"));
+    const showWeightInputs = !isPickerOpen || isCustomName;
+    const isWeightUnselected =
+        workoutCategory === "weight" && !selectedDisplayName;
+
     const sheetTitle = editingRecord
         ? "운동 기록 수정"
         : targetDate
@@ -620,13 +659,15 @@ function AddWorkoutSheet({
                     type="submit"
                     form="add-workout-form"
                     className="submit-btn"
-                    disabled={isSaving}
+                    disabled={isSaving || isWeightUnselected}
                 >
                     {isSaving
                         ? "저장 중..."
-                        : editingRecord
-                          ? "수정 완료"
-                          : "기록 저장하기"}
+                        : isWeightUnselected
+                          ? "운동을 먼저 선택해 주세요"
+                          : editingRecord
+                            ? "수정 완료"
+                            : "기록 저장하기"}
                 </button>
             }
         >
@@ -834,393 +875,475 @@ function AddWorkoutSheet({
                     </div>
                 ) : (
                     <>
-                        <div className="input-group">
-                            <label>1. 운동 부위</label>
-                            <div className="part-chip-group">
-                                {WORKOUT_PARTS.map((item) => (
+                        {!isPickerOpen && selectedDisplayName ? (
+                            <div className="selected-exercise-section">
+                                <div className="selected-exercise-bar">
+                                    <div className="selected-exercise-info">
+                                        <span className="part-badge">
+                                            {getPartLabel(part)}
+                                        </span>
+                                        <strong className="selected-exercise-name">
+                                            {selectedDisplayName}
+                                        </strong>
+                                    </div>
                                     <button
-                                        key={item.id}
                                         type="button"
-                                        className={`part-chip ${
-                                            part === item.id ? "active" : ""
-                                        }`}
-                                        onClick={() => handleSelectPart(item.id)}
+                                        className="selected-exercise-change-btn"
+                                        onClick={() => setIsPickerOpen(true)}
                                     >
-                                        {item.label}
+                                        종목 변경
                                     </button>
-                                ))}
+                                </div>
+
+                                {!isCustomName && resolvedExercise?.tip && (
+                                    <p className="exercise-tip-bar">
+                                        💡 {resolvedExercise.tip}
+                                    </p>
+                                )}
                             </div>
-                        </div>
+                        ) : (
+                            <>
+                                <div className="input-group">
+                                    <label>1. 운동 부위</label>
+                                    <div className="part-chip-group">
+                                        {WORKOUT_PARTS.map((item) => (
+                                            <button
+                                                key={item.id}
+                                                type="button"
+                                                className={`part-chip ${
+                                                    part === item.id ? "active" : ""
+                                                }`}
+                                                onClick={() =>
+                                                    handleSelectPart(item.id)
+                                                }
+                                            >
+                                                {item.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
 
-                        <div className="input-group">
-                            <div className="exercise-picker-header">
-                                <label htmlFor="exercise-name">
-                                    2. 운동 선택
-                                </label>
-                                <button
-                                    type="button"
-                                    className={`custom-input-btn ${
-                                        isCustomName ? "active" : ""
-                                    }`}
-                                    onClick={handleEnableCustomInput}
-                                >
-                                    ✎ 직접입력
-                                </button>
-                            </div>
-
-                            {isCustomName ? (
-                                <div className="custom-input-stack">
-                                    <input
-                                        id="exercise-name"
-                                        type="text"
-                                        placeholder="예: 해머스트렝스 하이로우"
-                                        value={customName}
-                                        onChange={(e) =>
-                                            setCustomName(e.target.value)
-                                        }
-                                        autoFocus
-                                    />
-
-                                    {similarSuggestions.length > 0 && (
-                                        <div className="similar-suggest-box">
-                                            <span className="similar-suggest-label">
-                                                혹시 이 종목을 찾으시나요? (누르면 기록 통합)
-                                            </span>
-                                            <div className="similar-suggest-list">
-                                                {similarSuggestions.map((item) => (
+                                <div className="input-group">
+                                    <div className="exercise-picker-header">
+                                        <label htmlFor="exercise-name">
+                                            2. 운동 선택
+                                        </label>
+                                        <div className="picker-header-actions">
+                                            {selectedDisplayName &&
+                                                !isCustomName && (
                                                     <button
-                                                        key={`${item.type}_${item.name}`}
                                                         type="button"
-                                                        className="similar-suggest-chip"
+                                                        className="custom-input-btn"
                                                         onClick={() =>
-                                                            handleApplySuggestion(
-                                                                item
+                                                            setIsPickerOpen(
+                                                                false
                                                             )
                                                         }
                                                     >
-                                                        {item.name}
-                                                        <span>
-                                                            {item.type === "preset"
-                                                                ? "기본 종목"
-                                                                : "이전 기록"}
-                                                        </span>
+                                                        선택 유지
                                                     </button>
-                                                ))}
-                                            </div>
+                                                )}
+                                            <button
+                                                type="button"
+                                                className={`custom-input-btn ${
+                                                    isCustomName ? "active" : ""
+                                                }`}
+                                                onClick={handleEnableCustomInput}
+                                            >
+                                                ✎ 직접입력
+                                            </button>
                                         </div>
-                                    )}
+                                    </div>
 
-                                    {detailMuscleOptions.length > 0 && (
-                                        <div className="custom-muscle-box">
-                                            <span className="custom-muscle-label">
-                                                자극 부위 선택 (비워두면 운동명으로 자동 추정)
-                                            </span>
-                                            <div className="variant-chip-list">
-                                                {detailMuscleOptions.map((chip) => (
-                                                    <button
-                                                        key={chip.id}
-                                                        type="button"
-                                                        className={`variant-chip ${
-                                                            customMuscleChips.includes(
-                                                                chip.id
+                                    {isCustomName ? (
+                                        <div className="custom-input-stack">
+                                            <input
+                                                id="exercise-name"
+                                                type="text"
+                                                placeholder="예: 해머스트렝스 하이로우"
+                                                value={customName}
+                                                onChange={(e) =>
+                                                    setCustomName(
+                                                        e.target.value
+                                                    )
+                                                }
+                                                autoFocus
+                                            />
+
+                                            {similarSuggestions.length > 0 && (
+                                                <div className="similar-suggest-box">
+                                                    <span className="similar-suggest-label">
+                                                        혹시 이 종목을 찾으시나요? (누르면 기록 통합)
+                                                    </span>
+                                                    <div className="similar-suggest-list">
+                                                        {similarSuggestions.map(
+                                                            (item) => (
+                                                                <button
+                                                                    key={`${item.type}_${item.name}`}
+                                                                    type="button"
+                                                                    className="similar-suggest-chip"
+                                                                    onClick={() =>
+                                                                        handleApplySuggestion(
+                                                                            item
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    {item.name}
+                                                                    <span>
+                                                                        {item.type ===
+                                                                        "preset"
+                                                                            ? "기본 종목"
+                                                                            : "이전 기록"}
+                                                                    </span>
+                                                                </button>
                                                             )
-                                                                ? "active"
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                            {detailMuscleOptions.length > 0 && (
+                                                <div className="custom-muscle-box">
+                                                    <span className="custom-muscle-label">
+                                                        자극 부위 선택 (비워두면 운동명으로 자동 추정)
+                                                    </span>
+                                                    <div className="variant-chip-list">
+                                                        {detailMuscleOptions.map(
+                                                            (chip) => (
+                                                                <button
+                                                                    key={chip.id}
+                                                                    type="button"
+                                                                    className={`variant-chip ${
+                                                                        customMuscleChips.includes(
+                                                                            chip.id
+                                                                        )
+                                                                            ? "active"
+                                                                            : ""
+                                                                    }`}
+                                                                    onClick={() =>
+                                                                        handleToggleCustomMuscleChip(
+                                                                            chip.id
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    {chip.label}
+                                                                </button>
+                                                            )
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <div
+                                            className="exercise-scroll-list expanded"
+                                            role="listbox"
+                                            aria-label="추천 운동 목록"
+                                        >
+                                            {partExercises.map((ex) => {
+                                                const isSelected =
+                                                    baseName === ex.name;
+                                                return (
+                                                    <button
+                                                        key={ex.name}
+                                                        type="button"
+                                                        className={`exercise-option-btn ${
+                                                            isSelected
+                                                                ? "selected"
                                                                 : ""
                                                         }`}
                                                         onClick={() =>
-                                                            handleToggleCustomMuscleChip(
-                                                                chip.id
+                                                            handleSelectPresetExercise(
+                                                                ex
                                                             )
                                                         }
                                                     >
-                                                        {chip.label}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            ) : (
-                                <>
-                                    <div
-                                        className="exercise-scroll-list"
-                                        role="listbox"
-                                        aria-label="추천 운동 목록"
-                                    >
-                                        {partExercises.map((ex) => {
-                                            const isSelected =
-                                                baseName === ex.name;
-                                            return (
-                                                <button
-                                                    key={ex.name}
-                                                    type="button"
-                                                    className={`exercise-option-btn ${
-                                                        isSelected
-                                                            ? "selected"
-                                                            : ""
-                                                    }`}
-                                                    onClick={() =>
-                                                        handleSelectPresetExercise(
-                                                            ex
-                                                        )
-                                                    }
-                                                >
-                                                    <span className="exercise-option-title-wrap">
-                                                        <span className="exercise-option-name">
-                                                            {ex.name}
-                                                        </span>
-                                                        {ex.isPopular && (
-                                                            <span className="popular-mini-tag">
-                                                                대표
+                                                        <span className="exercise-option-title-wrap">
+                                                            <span className="exercise-option-name">
+                                                                {ex.name}
                                                             </span>
-                                                        )}
-                                                    </span>
-                                                    <span className="exercise-option-sub">
-                                                        {ex.subTarget}
-                                                    </span>
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-
-                                    {resolvedExercise?.tip && (
-                                        <p className="exercise-tip-bar">
-                                            💡 {resolvedExercise.tip}
-                                        </p>
-                                    )}
-                                </>
-                            )}
-                        </div>
-
-                        {/* 상세 설정을 2. 운동 선택 바로 아래로 이동 (각도/기구 옵션을 바로 발견) */}
-                        <div className="advanced-disclosure">
-                            <button
-                                type="button"
-                                className={`advanced-toggle-btn ${
-                                    isAdvancedOpen ? "open" : ""
-                                }`}
-                                onClick={() =>
-                                    setIsAdvancedOpen((prev) => !prev)
-                                }
-                                aria-expanded={isAdvancedOpen}
-                            >
-                                <div className="advanced-toggle-left">
-                                    <span className="advanced-toggle-title">
-                                        {hasVariantOptions
-                                            ? `상세 설정 (${selectedExercise.optionGroups
-                                                  .map((g) => g.label)
-                                                  .join(" · ")} · 체감 강도)`
-                                            : "상세 설정 (체감 강도)"}
-                                    </span>
-                                    <span className="advanced-toggle-summary">
-                                        {advancedSummaryText}
-                                    </span>
-                                </div>
-                                <span className="advanced-toggle-badge">
-                                    {isAdvancedOpen ? "접기 ▴" : "변경 ▾"}
-                                </span>
-                            </button>
-
-                            {isAdvancedOpen && (
-                                <div className="advanced-panel">
-                                    {hasVariantOptions && (
-                                        <div className="variant-panel compact">
-                                            <div className="variant-preview-title">
-                                                적용 운동:{" "}
-                                                <strong>
-                                                    {resolvedExercise?.name}
-                                                </strong>
-                                            </div>
-                                            {selectedExercise.optionGroups.map(
-                                                (group) => (
-                                                    <div
-                                                        key={group.id}
-                                                        className="variant-row"
-                                                    >
-                                                        <span className="variant-label">
-                                                            {group.label}
-                                                        </span>
-                                                        <div className="variant-chip-list">
-                                                            {group.options.map(
-                                                                (opt) => (
-                                                                    <button
-                                                                        key={
-                                                                            opt.id
-                                                                        }
-                                                                        type="button"
-                                                                        className={`variant-chip ${
-                                                                            variantOptions[
-                                                                                group
-                                                                                    .id
-                                                                            ] ===
-                                                                            opt.id
-                                                                                ? "active"
-                                                                                : ""
-                                                                        }`}
-                                                                        onClick={() =>
-                                                                            handleChangeVariantOption(
-                                                                                group.id,
-                                                                                opt.id
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            opt.label
-                                                                        }
-                                                                    </button>
-                                                                )
+                                                            {ex.isPopular && (
+                                                                <span className="popular-mini-tag">
+                                                                    대표
+                                                                </span>
                                                             )}
-                                                        </div>
-                                                    </div>
-                                                )
-                                            )}
+                                                        </span>
+                                                        <span className="exercise-option-sub">
+                                                            {ex.subTarget}
+                                                        </span>
+                                                    </button>
+                                                );
+                                            })}
                                         </div>
                                     )}
-
-                                    <div className="input-group">
-                                        <label>
-                                            얼마나 힘들었나요? (자극도 · 달성도 반영)
-                                        </label>
-                                        <div className="rir-grid">
-                                            {RIR_LEVELS.map((level) => (
-                                                <button
-                                                    key={level.id}
-                                                    type="button"
-                                                    className={`rir-chip ${
-                                                        effortLevel === level.id
-                                                            ? "active"
-                                                            : ""
-                                                    }`}
-                                                    onClick={() =>
-                                                        setEffortLevel(level.id)
-                                                    }
-                                                >
-                                                    <strong>
-                                                        {level.label}
-                                                    </strong>
-                                                    <span>{level.sub}</span>
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
                                 </div>
-                            )}
-                        </div>
+                            </>
+                        )}
 
-                        <div className="input-group">
-                            <div className="weight-header-row">
-                                <label>3. 무게 · 횟수</label>
-                                <button
-                                    type="button"
-                                    className={`bodyweight-toggle ${
-                                        isBodyweight ? "active" : ""
-                                    }`}
-                                    onClick={handleToggleBodyweight}
-                                >
-                                    {isBodyweight ? "✓ 맨몸" : "맨몸"}
-                                </button>
-                            </div>
-
-                            <span className="weight-hint">
-                                무게·횟수가 이전 세트와 같으면 비워두셔도 자동 유지됩니다.
-                            </span>
-
-                            {loadedHistoryDate && (
-                                <div className="history-prefill-bar">
-                                    <span>
-                                        최근 기록({loadedHistoryDate}) 자동 불러옴
-                                    </span>
+                        {showWeightInputs && (
+                            <>
+                                {/* 상세 설정 */}
+                                <div className="advanced-disclosure">
                                     <button
                                         type="button"
-                                        className="history-reset-btn"
-                                        onClick={handleResetToDefault}
+                                        className={`advanced-toggle-btn ${
+                                            isAdvancedOpen ? "open" : ""
+                                        }`}
+                                        onClick={() =>
+                                            setIsAdvancedOpen((prev) => !prev)
+                                        }
+                                        aria-expanded={isAdvancedOpen}
                                     >
-                                        기본값 초기화
-                                    </button>
-                                </div>
-                            )}
-
-                            <div className="set-editor-box">
-                                <div className="set-editor-head">
-                                    <span>세트</span>
-                                    <span>무게 (kg)</span>
-                                    <span>횟수 (회)</span>
-                                    <span />
-                                </div>
-
-                                <div className="set-rows-list">
-                                    {setRows.map((row, idx) => (
-                                        <div key={idx} className="set-row">
-                                            <span className="set-index-badge">
-                                                {idx + 1}세트
+                                        <div className="advanced-toggle-left">
+                                            <span className="advanced-toggle-title">
+                                                {hasVariantOptions
+                                                    ? `상세 설정 (${selectedExercise.optionGroups
+                                                          .map((g) => g.label)
+                                                          .join(" · ")} · 체감 강도)`
+                                                    : "상세 설정 (체감 강도)"}
                                             </span>
-                                            <input
-                                                type="number"
-                                                step="0.5"
-                                                min="0"
-                                                placeholder={
-                                                    isBodyweight
-                                                        ? "맨몸"
-                                                        : rowHints[idx].weight
-                                                          ? `${rowHints[idx].weight}`
-                                                          : "kg"
-                                                }
-                                                value={
-                                                    isBodyweight
-                                                        ? ""
-                                                        : row.weight
-                                                }
-                                                disabled={isBodyweight}
-                                                onChange={(e) =>
-                                                    handleChangeSetRow(
-                                                        idx,
-                                                        "weight",
-                                                        e.target.value
-                                                    )
-                                                }
-                                            />
-                                            <input
-                                                type="number"
-                                                min="1"
-                                                placeholder={
-                                                    rowHints[idx].reps ||
-                                                    String(
-                                                        currentPreset.defaultReps
-                                                    )
-                                                }
-                                                value={row.reps}
-                                                onChange={(e) =>
-                                                    handleChangeSetRow(
-                                                        idx,
-                                                        "reps",
-                                                        e.target.value
-                                                    )
-                                                }
-                                            />
+                                            <span className="advanced-toggle-summary">
+                                                {advancedSummaryText}
+                                            </span>
+                                        </div>
+                                        <span className="advanced-toggle-badge">
+                                            {isAdvancedOpen ? "접기 ▴" : "변경 ▾"}
+                                        </span>
+                                    </button>
+
+                                    {isAdvancedOpen && (
+                                        <div className="advanced-panel">
+                                            {hasVariantOptions && (
+                                                <div className="variant-panel compact">
+                                                    <div className="variant-preview-title">
+                                                        적용 운동:{" "}
+                                                        <strong>
+                                                            {resolvedExercise?.name}
+                                                        </strong>
+                                                    </div>
+                                                    {selectedExercise.optionGroups.map(
+                                                        (group) => (
+                                                            <div
+                                                                key={group.id}
+                                                                className="variant-row"
+                                                            >
+                                                                <span className="variant-label">
+                                                                    {group.label}
+                                                                </span>
+                                                                <div className="variant-chip-list">
+                                                                    {group.options.map(
+                                                                        (opt) => (
+                                                                            <button
+                                                                                key={
+                                                                                    opt.id
+                                                                                }
+                                                                                type="button"
+                                                                                className={`variant-chip ${
+                                                                                    variantOptions[
+                                                                                        group
+                                                                                            .id
+                                                                                    ] ===
+                                                                                    opt.id
+                                                                                        ? "active"
+                                                                                        : ""
+                                                                                }`}
+                                                                                onClick={() =>
+                                                                                    handleChangeVariantOption(
+                                                                                        group.id,
+                                                                                        opt.id
+                                                                                    )
+                                                                                }
+                                                                            >
+                                                                                {
+                                                                                    opt.label
+                                                                                }
+                                                                            </button>
+                                                                        )
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        )
+                                                    )}
+                                                </div>
+                                            )}
+
+                                            <div className="input-group">
+                                                <label>
+                                                    얼마나 힘들었나요? (자극도 · 달성도 반영)
+                                                </label>
+                                                <div className="rir-grid">
+                                                    {RIR_LEVELS.map((level) => (
+                                                        <button
+                                                            key={level.id}
+                                                            type="button"
+                                                            className={`rir-chip ${
+                                                                effortLevel ===
+                                                                level.id
+                                                                    ? "active"
+                                                                    : ""
+                                                            }`}
+                                                            onClick={() =>
+                                                                setEffortLevel(
+                                                                    level.id
+                                                                )
+                                                            }
+                                                        >
+                                                            <strong>
+                                                                {level.label}
+                                                            </strong>
+                                                            <span>
+                                                                {level.sub}
+                                                            </span>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="input-group">
+                                    <div className="weight-header-row">
+                                        <label>무게 · 횟수</label>
+                                        <button
+                                            type="button"
+                                            className={`bodyweight-toggle ${
+                                                isBodyweight ? "active" : ""
+                                            }`}
+                                            onClick={handleToggleBodyweight}
+                                        >
+                                            {isBodyweight ? "✓ 맨몸" : "맨몸"}
+                                        </button>
+                                    </div>
+
+                                    <span className="weight-hint">
+                                        무게·횟수가 이전 세트와 같으면 비워두셔도 자동 유지됩니다.
+                                    </span>
+
+                                    {loadedHistoryDate && (
+                                        <div className="history-prefill-bar">
+                                            <span>
+                                                최근 기록({loadedHistoryDate}) 자동 불러옴
+                                            </span>
                                             <button
                                                 type="button"
-                                                className="remove-set-btn"
-                                                onClick={() =>
-                                                    handleRemoveSetRow(idx)
-                                                }
-                                                disabled={setRows.length <= 1}
-                                                aria-label={`${idx + 1}세트 삭제`}
+                                                className="history-reset-btn"
+                                                onClick={handleResetToDefault}
                                             >
-                                                ✕
+                                                기본값 초기화
                                             </button>
                                         </div>
-                                    ))}
-                                </div>
+                                    )}
 
-                                <button
-                                    type="button"
-                                    className="add-set-btn"
-                                    onClick={handleAddSetRow}
-                                >
-                                    + 세트 추가 ({setRows.length + 1}세트)
-                                </button>
-                            </div>
-                        </div>
+                                    {isAssistedSelected && (
+                                        <span className="weight-load-guide">
+                                            💡 보조 머신: 내 체중({weightInfo.weightKg}kg) - 보조 무게 = 실제 부하로 자동 계산됩니다.
+                                        </span>
+                                    )}
+                                    {isBilateralDbSelected && (
+                                        <span className="weight-load-guide">
+                                            💡 덤벨 한 짝 무게를 입력하세요. (총 볼륨은 양손 ×2로 자동 합산)
+                                        </span>
+                                    )}
+                                    {isUnilateralDbSelected && (
+                                        <span className="weight-load-guide">
+                                            💡 덤벨 한 짝 무게를 입력하세요. (편측·교대 운동으로 ×1 기준 계산)
+                                        </span>
+                                    )}
+
+                                    <div className="set-editor-box">
+                                        <div className="set-editor-head">
+                                            <span>세트</span>
+                                            <span>
+                                                {isAssistedSelected
+                                                    ? "보조 무게 (kg)"
+                                                    : "무게 (kg)"}
+                                            </span>
+                                            <span>횟수 (회)</span>
+                                            <span />
+                                        </div>
+
+                                        <div className="set-rows-list">
+                                            {setRows.map((row, idx) => (
+                                                <div key={idx} className="set-row">
+                                                    <span className="set-index-badge">
+                                                        {idx + 1}세트
+                                                    </span>
+                                                    <input
+                                                        type="number"
+                                                        step="0.5"
+                                                        min="0"
+                                                        placeholder={
+                                                            isBodyweight
+                                                                ? "맨몸"
+                                                                : rowHints[idx]
+                                                                      .weight
+                                                                  ? `${rowHints[idx].weight}`
+                                                                  : "kg"
+                                                        }
+                                                        value={
+                                                            isBodyweight
+                                                                ? ""
+                                                                : row.weight
+                                                        }
+                                                        disabled={isBodyweight}
+                                                        onChange={(e) =>
+                                                            handleChangeSetRow(
+                                                                idx,
+                                                                "weight",
+                                                                e.target.value
+                                                            )
+                                                        }
+                                                    />
+                                                    <input
+                                                        type="number"
+                                                        min="1"
+                                                        placeholder={
+                                                            rowHints[idx]
+                                                                .reps ||
+                                                            String(
+                                                                currentPreset.defaultReps
+                                                            )
+                                                        }
+                                                        value={row.reps}
+                                                        onChange={(e) =>
+                                                            handleChangeSetRow(
+                                                                idx,
+                                                                "reps",
+                                                                e.target.value
+                                                            )
+                                                        }
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        className="remove-set-btn"
+                                                        onClick={() =>
+                                                            handleRemoveSetRow(
+                                                                idx
+                                                            )
+                                                        }
+                                                        disabled={
+                                                            setRows.length <= 1
+                                                        }
+                                                        aria-label={`${idx + 1}세트 삭제`}
+                                                    >
+                                                        ✕
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            className="add-set-btn"
+                                            onClick={handleAddSetRow}
+                                        >
+                                            + 세트 추가 ({setRows.length + 1}세트)
+                                        </button>
+                                    </div>
+                                </div>
+                            </>
+                        )}
                     </>
                 )}
             </form>

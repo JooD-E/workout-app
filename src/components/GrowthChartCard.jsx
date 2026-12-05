@@ -1,6 +1,8 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { buildExerciseAnalytics } from "../utils/workoutAnalytics";
 import { getPartLabel } from "../data/recommendData";
+
+const PART_ORDER = ["chest", "back", "legs", "shoulders", "arms", "core", "cardio"];
 
 function formatShortDate(dateStr = "") {
     const parts = dateStr.split("-");
@@ -8,15 +10,27 @@ function formatShortDate(dateStr = "") {
     return `${parts[1]}.${parts[2]}`;
 }
 
-function GrowthChartCard({ records = [] }) {
+function getPartOrderIndex(part) {
+    const idx = PART_ORDER.indexOf(part);
+    return idx === -1 ? 99 : idx;
+}
+
+function normalizeSearch(str = "") {
+    return String(str).toLowerCase().replace(/\s+/g, "");
+}
+
+function GrowthChartCard({ records = [], bodyWeightKg = 70 }) {
     const analyticsList = useMemo(
-        () => buildExerciseAnalytics(records),
-        [records]
+        () => buildExerciseAnalytics(records, bodyWeightKg),
+        [records, bodyWeightKg]
     );
 
     const [selectedKey, setSelectedKey] = useState("");
     const [metric, setMetric] = useState("primary"); // "primary" (1RM or 최고횟수) | "volume" (총볼륨 or 총횟수)
     const [activeIdx, setActiveIdx] = useState(0);
+    const [searchQuery, setSearchQuery] = useState("");
+    const [selectedPart, setSelectedPart] = useState("all");
+    const chartCardRef = useRef(null);
 
     const selectedExercise = useMemo(() => {
         if (analyticsList.length === 0) return null;
@@ -33,6 +47,63 @@ function GrowthChartCard({ records = [] }) {
         }
         setActiveIdx(Math.max(0, selectedExercise.points.length - 1));
     }, [selectedExercise?.key, selectedExercise?.points.length]);
+
+    // 기록이 존재하는 부위 목록 (정렬)
+    const availableParts = useMemo(() => {
+        const partSet = new Set(analyticsList.map((item) => item.part || "etc"));
+        return [...partSet].sort(
+            (a, b) => getPartOrderIndex(a) - getPartOrderIndex(b)
+        );
+    }, [analyticsList]);
+
+    // 드롭다운용 부위별 그룹
+    const groupedAllList = useMemo(() => {
+        const map = {};
+        analyticsList.forEach((item) => {
+            const p = item.part || "etc";
+            if (!map[p]) map[p] = [];
+            map[p].push(item);
+        });
+        return Object.entries(map).sort(
+            ([a], [b]) => getPartOrderIndex(a) - getPartOrderIndex(b)
+        );
+    }, [analyticsList]);
+
+    // 검색어 + 부위 필터 적용 목록
+    const filteredList = useMemo(() => {
+        const q = normalizeSearch(searchQuery);
+        return analyticsList.filter((item) => {
+            const partMatch =
+                selectedPart === "all" || (item.part || "etc") === selectedPart;
+            if (!partMatch) return false;
+            if (!q) return true;
+            return (
+                normalizeSearch(item.name).includes(q) ||
+                normalizeSearch(getPartLabel(item.part)).includes(q)
+            );
+        });
+    }, [analyticsList, selectedPart, searchQuery]);
+
+    // 필터된 목록을 부위별로 그룹핑
+    const groupedFilteredList = useMemo(() => {
+        const map = {};
+        filteredList.forEach((item) => {
+            const p = item.part || "etc";
+            if (!map[p]) map[p] = [];
+            map[p].push(item);
+        });
+        return Object.entries(map).sort(
+            ([a], [b]) => getPartOrderIndex(a) - getPartOrderIndex(b)
+        );
+    }, [filteredList]);
+
+    const handleSelectFromBoard = (key) => {
+        setSelectedKey(key);
+        chartCardRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "nearest"
+        });
+    };
 
     if (analyticsList.length === 0) {
         return (
@@ -126,7 +197,7 @@ function GrowthChartCard({ records = [] }) {
 
     return (
         <div className="growth-section">
-            <section className="growth-card">
+            <section className="growth-card" ref={chartCardRef}>
                 <div className="growth-top-row">
                     <select
                         className="growth-select"
@@ -134,10 +205,14 @@ function GrowthChartCard({ records = [] }) {
                         onChange={(e) => setSelectedKey(e.target.value)}
                         aria-label="분석할 종목 선택"
                     >
-                        {analyticsList.map((item) => (
-                            <option key={item.key} value={item.key}>
-                                {item.name} ({item.sessionCount}회)
-                            </option>
+                        {groupedAllList.map(([partId, items]) => (
+                            <optgroup key={partId} label={getPartLabel(partId)}>
+                                {items.map((item) => (
+                                    <option key={item.key} value={item.key}>
+                                        {item.name} ({item.sessionCount}회)
+                                    </option>
+                                ))}
+                            </optgroup>
                         ))}
                     </select>
 
@@ -324,51 +399,159 @@ function GrowthChartCard({ records = [] }) {
                 </div>
             </section>
 
-            {/* 종목별 PR 보드 (누르면 위 그래프가 해당 종목으로 즉시 전환) */}
+            {/* 종목별 PR 보드 (검색 + 부위 필터 + 부위별 그룹핑) */}
             <section className="pr-board-card">
                 <div className="section-title-row">
                     <h2>종목별 최고 기록 (PR)</h2>
-                    <span className="count-badge">{analyticsList.length}종목</span>
+                    <span className="count-badge">
+                        {filteredList.length === analyticsList.length
+                            ? `${analyticsList.length}종목`
+                            : `${filteredList.length} / ${analyticsList.length}종목`}
+                    </span>
                 </div>
 
-                <ul className="pr-board-list">
-                    {analyticsList.map((item) => {
-                        const isSelected = item.key === selectedExercise.key;
-                        return (
-                            <li key={item.key}>
-                                <button
-                                    type="button"
-                                    className={`pr-board-item ${isSelected ? "active" : ""}`}
-                                    onClick={() => setSelectedKey(item.key)}
-                                >
-                                    <div className="pr-board-left">
-                                        <span className="part-badge">
-                                            {getPartLabel(item.part)}
+                {/* 검색창 */}
+                <div className="growth-search-wrap">
+                    <span className="growth-search-icon" aria-hidden="true">
+                        <svg
+                            width="15"
+                            height="15"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        >
+                            <circle cx="11" cy="11" r="8" />
+                            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                        </svg>
+                    </span>
+                    <input
+                        type="text"
+                        className="growth-search-input"
+                        placeholder="운동 이름 검색 (예: 벤치, 로우, 스쿼트)"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        aria-label="운동 이름 검색"
+                    />
+                    {searchQuery && (
+                        <button
+                            type="button"
+                            className="growth-search-clear"
+                            onClick={() => setSearchQuery("")}
+                            aria-label="검색어 지우기"
+                        >
+                            ✕
+                        </button>
+                    )}
+                </div>
+
+                {/* 부위별 필터 칩 */}
+                {availableParts.length > 1 && (
+                    <div
+                        className="growth-part-filters"
+                        role="tablist"
+                        aria-label="부위별 필터"
+                    >
+                        <button
+                            type="button"
+                            className={`growth-part-chip ${
+                                selectedPart === "all" ? "active" : ""
+                            }`}
+                            onClick={() => setSelectedPart("all")}
+                        >
+                            전체
+                        </button>
+                        {availableParts.map((partId) => (
+                            <button
+                                key={partId}
+                                type="button"
+                                className={`growth-part-chip ${
+                                    selectedPart === partId ? "active" : ""
+                                }`}
+                                onClick={() => setSelectedPart(partId)}
+                            >
+                                {getPartLabel(partId)}
+                            </button>
+                        ))}
+                    </div>
+                )}
+
+                {/* 필터된 종목 목록 (전체 보기일 때 부위별 소제목 묶기) */}
+                {filteredList.length === 0 ? (
+                    <div className="pr-empty-search">
+                        <p>조건에 맞는 운동 기록이 없습니다.</p>
+                        <button
+                            type="button"
+                            className="pr-reset-btn"
+                            onClick={() => {
+                                setSearchQuery("");
+                                setSelectedPart("all");
+                            }}
+                        >
+                            필터 초기화
+                        </button>
+                    </div>
+                ) : (
+                    <div className="pr-group-list">
+                        {groupedFilteredList.map(([partId, items]) => (
+                            <div key={partId} className="pr-part-group">
+                                {selectedPart === "all" && (
+                                    <div className="history-part-group-head">
+                                        <span className="history-part-group-title">
+                                            {getPartLabel(partId)}
                                         </span>
-                                        <div className="pr-board-title">
-                                            <strong>{item.name}</strong>
-                                            <span>
-                                                총 {item.sessionCount}회 · 최근 {item.latestDate}
-                                            </span>
-                                        </div>
+                                        <span className="history-part-group-count">
+                                            {items.length}
+                                        </span>
+                                        <span className="history-part-group-line" />
                                     </div>
-                                    <div className="pr-board-right">
-                                        <strong>
-                                            {item.isBodyweightOnly
-                                                ? `${item.bestReps}회`
-                                                : `1RM ${item.best1RM}kg`}
-                                        </strong>
-                                        {!item.isBodyweightOnly && (
-                                            <span>
-                                                최고 볼륨 {item.bestVolume.toLocaleString()}kg
-                                            </span>
-                                        )}
-                                    </div>
-                                </button>
-                            </li>
-                        );
-                    })}
-                </ul>
+                                )}
+
+                                <ul className="pr-board-list">
+                                    {items.map((item) => {
+                                        const isSelected =
+                                            item.key === selectedExercise.key;
+                                        return (
+                                            <li key={item.key}>
+                                                <button
+                                                    type="button"
+                                                    className={`pr-board-item ${
+                                                        isSelected ? "active" : ""
+                                                    }`}
+                                                    onClick={() =>
+                                                        handleSelectFromBoard(item.key)
+                                                    }
+                                                >
+                                                    <div className="pr-board-title">
+                                                        <strong>{item.name}</strong>
+                                                        <span>
+                                                            {item.sessionCount}회 기록 · 최근{" "}
+                                                            {formatShortDate(item.latestDate)}
+                                                        </span>
+                                                    </div>
+                                                    <div className="pr-board-right">
+                                                        <strong>
+                                                            {item.isBodyweightOnly
+                                                                ? `${item.bestReps}회`
+                                                                : `${item.best1RM}kg`}
+                                                        </strong>
+                                                        <span>
+                                                            {item.isBodyweightOnly
+                                                                ? "최고 횟수"
+                                                                : "추정 1RM"}
+                                                        </span>
+                                                    </div>
+                                                </button>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </div>
+                        ))}
+                    </div>
+                )}
             </section>
         </div>
     );

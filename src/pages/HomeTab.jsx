@@ -12,7 +12,12 @@ import {
     instantiateRoutineItems,
     resolveRoutineDraft
 } from "../data/workoutRoutines";
-import { getPrRecordIds, calcEffectiveSets } from "../utils/workoutAnalytics";
+import {
+    getPrRecordIds,
+    calcEffectiveSets,
+    calcRecordVolume,
+    calcDailyGoalScore
+} from "../utils/workoutAnalytics";
 import { normalizeExerciseKey } from "../utils/textMatcher";
 import { calcDailyCalorieSummary } from "../utils/calories";
 
@@ -23,6 +28,12 @@ const QUICK_STARTERS = [
 ];
 
 const MAJOR_SUGGEST_PARTS = ["chest", "back", "legs", "shoulders"];
+const PART_ORDER = ["chest", "back", "legs", "shoulders", "arms", "core", "cardio"];
+
+function getPartOrderIndex(part) {
+    const idx = PART_ORDER.indexOf(part);
+    return idx === -1 ? 99 : idx;
+}
 
 function parseDateMs(dateStr = "") {
     const [y, m, d] = String(dateStr).split("-").map(Number);
@@ -121,7 +132,11 @@ function HomeTab({
         ? goalProfile.dailyTargetSets || currentPreset?.defaultDailySets || 0
         : 0;
 
-    const prIds = useMemo(() => getPrRecordIds(records), [records]);
+    const bodyWeightKg = Number(goalProfile?.weightKg) || 70;
+    const prIds = useMemo(
+        () => getPrRecordIds(records, bodyWeightKg),
+        [records, bodyWeightKg]
+    );
     const effectiveSets = calcEffectiveSets(todayRecords);
     const calorieSummary = useMemo(
         () => calcDailyCalorieSummary(todayRecords, activeProfile),
@@ -162,10 +177,40 @@ function HomeTab({
         todayRecords.map((item) => normalizeExerciseKey(item.name || ""))
     ).size;
 
-    const todayProgress =
-        dailyTargetSets > 0
-            ? Math.min(100, Math.round((effectiveSets / dailyTargetSets) * 100))
-            : 0;
+    const goalScore = useMemo(
+        () =>
+            calcDailyGoalScore({
+                targetRecords: todayRecords,
+                allRecords: records,
+                goalProfile,
+                dailyTargetSets,
+                totalKcal: calorieSummary.totalKcal,
+                targetDate: today,
+                bodyWeightKg
+            }),
+        [
+            todayRecords,
+            records,
+            goalProfile,
+            dailyTargetSets,
+            calorieSummary.totalKcal,
+            today,
+            bodyWeightKg
+        ]
+    );
+    const todayProgress = goalScore ? goalScore.totalScore : 0;
+
+    const groupedTodayRecords = useMemo(() => {
+        const map = {};
+        todayRecords.forEach((item) => {
+            const p = item.part || (item.category === "cardio" ? "cardio" : "etc");
+            if (!map[p]) map[p] = [];
+            map[p].push(item);
+        });
+        return Object.entries(map).sort(
+            ([a], [b]) => getPartOrderIndex(a) - getPartOrderIndex(b)
+        );
+    }, [todayRecords]);
 
     // 기구를 바꿔 기록해도(예: 바벨 -> 스미스) baseName 또는 정규화 키 일치 시 체크리스트 완료 처리
     const completedKeys = new Set();
@@ -357,19 +402,29 @@ function HomeTab({
                         )}
                     </div>
 
-                    {hasGoalProfile ? (
+                    {hasGoalProfile && goalScore ? (
                         <div className="today-progress-area">
                             <div className="progress-header">
-                                <span>오늘 목표 달성도</span>
-                                <strong>
-                                    {effectiveSets} / {dailyTargetSets}세트
-                                </strong>
+                                <span>오늘 종합 달성도</span>
+                                <strong>{todayProgress}%</strong>
                             </div>
                             <div className="progress-track">
                                 <div
                                     className="progress-fill"
                                     style={{ width: `${todayProgress}%` }}
                                 />
+                            </div>
+                            <div className="goal-score-chips">
+                                <span className="goal-score-chip">
+                                    볼륨 <strong>{goalScore.volumeScore}</strong>/40
+                                </span>
+                                <span className="goal-score-chip">
+                                    강도(PR) <strong>{goalScore.intensityScore}</strong>/40
+                                </span>
+                                <span className="goal-score-chip">
+                                    {goalScore.bonusLabel}{" "}
+                                    <strong>{goalScore.bonusScore}</strong>/20
+                                </span>
                             </div>
                         </div>
                     ) : (
@@ -560,67 +615,89 @@ function HomeTab({
                             </span>
                         </div>
                     ) : (
-                        <ul className="record-list">
-                            {todayRecords.map((item) => {
-                                const rirCfg = getRirConfig(item.effortLevel);
-                                return (
-                                    <li key={item.id} className="record-item">
-                                        <div className="record-info">
-                                            <div className="record-meta">
-                                                <span
-                                                    className={`part-badge ${
-                                                        item.category === "cardio"
-                                                            ? "cardio-badge"
-                                                            : ""
-                                                    }`}
+                        <div className="home-compact-groups">
+                            {groupedTodayRecords.map(([partId, items]) => (
+                                <div key={partId} className="home-compact-group">
+                                    <div className="history-part-group-head">
+                                        <span className="history-part-group-title">
+                                            {getPartLabel(partId)}
+                                        </span>
+                                        <span className="history-part-group-count">
+                                            {items.length}
+                                        </span>
+                                        <span className="history-part-group-line" />
+                                    </div>
+
+                                    <ul className="home-compact-list">
+                                        {items.map((item) => {
+                                            const rirCfg = getRirConfig(item.effortLevel);
+                                            const itemVol =
+                                                item.category === "cardio"
+                                                    ? 0
+                                                    : calcRecordVolume(item, bodyWeightKg);
+                                            return (
+                                                <li
+                                                    key={item.id}
+                                                    className="home-compact-card"
                                                 >
-                                                    {getPartLabel(item.part)}
-                                                </span>
-                                                {item.category !== "cardio" &&
-                                                    item.effortLevel &&
-                                                    item.effortLevel !== "hard" && (
-                                                        <span
-                                                            className={`effort-badge ${item.effortLevel}`}
-                                                        >
-                                                            {rirCfg.shortLabel}
+                                                    <div className="home-compact-top">
+                                                        <div className="home-compact-title-wrap">
+                                                            <strong className="home-compact-name">
+                                                                {item.name}
+                                                            </strong>
+                                                            {prIds.has(item.id) && (
+                                                                <span className="pr-badge">
+                                                                    🏆 PR
+                                                                </span>
+                                                            )}
+                                                            {item.category !== "cardio" &&
+                                                                item.effortLevel &&
+                                                                item.effortLevel !== "hard" && (
+                                                                    <span
+                                                                        className={`effort-badge ${item.effortLevel}`}
+                                                                    >
+                                                                        {rirCfg.shortLabel}
+                                                                    </span>
+                                                                )}
+                                                        </div>
+
+                                                        <div className="home-compact-actions">
+                                                            <button
+                                                                type="button"
+                                                                className="compact-action-btn"
+                                                                onClick={() => onEdit(item)}
+                                                            >
+                                                                수정
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="compact-action-btn danger"
+                                                                onClick={() =>
+                                                                    onRequestDelete(item)
+                                                                }
+                                                            >
+                                                                삭제
+                                                            </button>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="home-compact-bottom">
+                                                        <span className="home-compact-detail">
+                                                            {formatWorkoutDetail(item)}
                                                         </span>
-                                                    )}
-                                                {prIds.has(item.id) && (
-                                                    <span className="pr-badge">
-                                                        🏆 PR
-                                                    </span>
-                                                )}
-                                                <span className="record-date">
-                                                    {item.date}
-                                                </span>
-                                            </div>
-                                            <strong className="record-name">
-                                                {item.name}
-                                            </strong>
-                                            <span className="record-detail">
-                                                {formatWorkoutDetail(item)}
-                                            </span>
-                                        </div>
-                                        <div className="record-actions">
-                                            <button
-                                                type="button"
-                                                className="edit-btn"
-                                                onClick={() => onEdit(item)}
-                                            >
-                                                수정
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="delete-btn"
-                                                onClick={() => onRequestDelete(item)}
-                                            >
-                                                삭제
-                                            </button>
-                                        </div>
-                                    </li>
-                                );
-                            })}
-                        </ul>
+                                                        {itemVol > 0 && (
+                                                            <span className="home-compact-vol">
+                                                                {itemVol.toLocaleString()}kg
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                </div>
+                            ))}
+                        </div>
                     )}
                 </section>
             )}
